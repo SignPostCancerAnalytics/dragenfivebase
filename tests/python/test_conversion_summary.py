@@ -91,3 +91,14 @@ def test_main_writes_the_table_and_the_multiqc_copy(tmp_path):
     assert lines[0].split("\t") == list(summary.COLUMNS)
     assert len(lines) == 4
     assert multiqc.read_text().startswith('# id: "conversion_efficiency"\n')
+
+
+@pytest.mark.parametrize("low, high", [("96.4", "94.7"), ("95.0", "95.0")])
+def test_a_range_whose_low_is_not_below_its_high_is_an_error(tmp_path, capsys, low, high):
+    table = tmp_path / "t.tsv"
+    args = ["--efficiency-range", low, high, "--off-target-range", "0.4", "0.9",
+            "--min-observations", "100", "--output", str(table), "--multiqc-output", str(tmp_path / "m.tsv"),
+            *[str(path) for path in sorted(FIXTURES.glob("*.csv"))]]
+    assert summary.main(args) == 1
+    assert f"--efficiency-range: low {float(low)} is not below high {float(high)}" in capsys.readouterr().err
+    assert not table.exists()

@@ -188,6 +188,13 @@ def parse_libraries(paths: Sequence[Path]) -> list[LibraryCounts]:
     return libraries
 
 
+def parse_range(option: str, values: Sequence[float]) -> Range:
+    low, high = values
+    if not low < high:
+        raise MetricsError(f"{option}: low {low} is not below high {high}")
+    return Range(low, high)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--efficiency-range", nargs=2, type=float, required=True, metavar=("LOW", "HIGH"))
@@ -202,13 +209,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        efficiency_range = parse_range("--efficiency-range", args.efficiency_range)
+        off_target_range = parse_range("--off-target-range", args.off_target_range)
         libraries = parse_libraries(args.files)
     except (MetricsError, OSError) as error:
         print(f"conversion_summary: {error}", file=sys.stderr)
         return 1
-    rows = table_rows(
-        libraries, Range(*args.efficiency_range), Range(*args.off_target_range), args.min_observations
-    )
+    rows = table_rows(libraries, efficiency_range, off_target_range, args.min_observations)
     table = render_tsv(rows)
     args.output.write_text(table)
     args.multiqc_output.write_text(MULTIQC_HEADER + table)
