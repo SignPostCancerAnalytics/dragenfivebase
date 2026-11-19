@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 First version of SignPostCancerAnalytics/dragenfivebase, created with the [nf-core](https://nf-co.re/) template 4.2.2.
 
+Accepted on cayuga on 2026-11-19 with the 35 libraries of the ecms7991 test pool. The libraries were metered for 823,078,954 bases of 5-Base usage in total. One library was refused once by the licence server with an HTTP 403 and completed on a resume without being billed twice.
+
 ### `Added`
 
 - `FASTQ_UMI_LAYOUT`: decides from the start of each FASTQ whether a library carries its UMIs inline or in the read names, and stops the run when it cannot tell.
