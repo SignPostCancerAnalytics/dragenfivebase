@@ -36,6 +36,40 @@
                 }
             }
         },
+        "conversion_options": {
+            "title": "Conversion options",
+            "type": "object",
+            "fa_icon": "fas fa-flask",
+            "description": "Expected spike-in conversion rates and the evidence needed to judge them.",
+            "properties": {
+                "expected_efficiency_min": {
+                    "type": "number",
+                    "default": 94.7,
+                    "description": "Lower bound, in percent, of the expected methylated fraction of pUC19 CpG cytosines."
+                },
+                "expected_efficiency_max": {
+                    "type": "number",
+                    "default": 96.4,
+                    "description": "Upper bound, in percent, of the expected methylated fraction of pUC19 CpG cytosines."
+                },
+                "expected_off_target_min": {
+                    "type": "number",
+                    "default": 0.4,
+                    "description": "Lower bound, in percent, of the expected methylated fraction of lambda cytosines."
+                },
+                "expected_off_target_max": {
+                    "type": "number",
+                    "default": 0.9,
+                    "description": "Upper bound, in percent, of the expected methylated fraction of lambda cytosines."
+                },
+                "conversion_min_observations": {
+                    "type": "integer",
+                    "default": 100,
+                    "minimum": 1,
+                    "description": "Fewest cytosine observations a spike-in needs before its rate is compared with the expected range."
+                }
+            }
+        },
         "generic_options": {
             "title": "Generic options",
             "type": "object",
@@ -128,6 +162,9 @@
     "allOf": [
         {
             "$ref": "#/$defs/input_output_options"
+        },
+        {
+            "$ref": "#/$defs/conversion_options"
         },
         {
             "$ref": "#/$defs/generic_options"

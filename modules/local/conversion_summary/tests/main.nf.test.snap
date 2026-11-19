@@ -1,0 +1,17 @@
+{
+    "two libraries": {
+        "content": [
+            [
+                "conversion_efficiency.tsv:md5,00a55838f9b7a8184a7678d10099c28c"
+            ],
+            [
+                "conversion_efficiency_mqc.tsv:md5,159f364d5df380e111121ea24ff33ffc"
+            ]
+        ],
+        "timestamp": "2026-11-19T09:53:25.907617",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.04.7"
+        }
+    }
+}

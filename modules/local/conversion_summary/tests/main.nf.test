@@ -1,0 +1,29 @@
+nextflow_process {
+
+    name "Test Process CONVERSION_SUMMARY"
+    script "../main.nf"
+    process "CONVERSION_SUMMARY"
+
+    tag "modules"
+    tag "modules_local"
+    tag "conversion_summary"
+
+    test("two libraries") {
+
+        when {
+            process {
+                """
+                input[0] = channel.of([
+                    file("\$projectDir/tests/fixtures/methyl_metrics/lib_no_threshold.methyl_metrics.csv", checkIfExists: true),
+                    file("\$projectDir/tests/fixtures/methyl_metrics/lib_baseq30.methyl_metrics.csv", checkIfExists: true)
+                ])
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert snapshot(process.out.table, process.out.multiqc).match()
+        }
+    }
+}
