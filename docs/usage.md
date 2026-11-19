@@ -48,7 +48,7 @@ Each finished library writes its metered usage to `dragen/<sample>/Software_run_
 
 ### When a DRAGEN task fails
 
-A failed DRAGEN task is not retried. Retrying would start a second metered run, so the DRAGEN tasks have `maxRetries = 0` and `errorStrategy = 'finish'`: after a failure no new tasks start, the running ones finish, and the run ends as failed.
+Nextflow never retries a failed DRAGEN task. The DRAGEN tasks have `maxRetries = 0` and `errorStrategy = 'finish'`: after a failure no new tasks start, the running ones finish, and the run ends as failed. The one repeat happens inside the task, for a licence refusal that comes before the run is licensed; the next section describes it. Every other DRAGEN failure is never retried, because a run that fails after DRAGEN licensed it, such as a crash part-way through the analysis, may already have been billed, and a repeat would be billed again. Whether such a run is billed is not known yet.
 
 To continue, run the same launcher command again, with the same `LAUNCH_DIR`. The launcher looks in `LAUNCH_DIR/.nextflow/history` for the session it started there for the same repository, samplesheet and outdir, and resumes that session with `-resume <session-id>`. Libraries that already finished are taken from that session's cache and are not metered again; only the failed library and the ones that never started run again. If the launch directory has history but no such session, the launcher stops instead of starting over.
 
@@ -69,7 +69,17 @@ At most four DRAGEN tasks run at once. Change this with `--dragen_max_forks` on 
 
 ### After a licence refusal
 
-A licence refusal looks like this: the DRAGEN task exits with status 134 within seconds, and its output (`.command.log` in its work directory) holds a line that starts `LM server returned HTTP error 403`. In the one refusal seen so far, during the acceptance run, that line said the key had the wrong scopes, yet tasks that started at the same moment with the same key were accepted, and a relaunch with nothing changed completed every library. It looked transient, so there was nothing to fix before the relaunch.
+A licence refusal looks like this: DRAGEN exits with status 134 within seconds of starting, and its output holds a line that starts `LM server returned HTTP error 403`. In the one refusal seen so far, during the acceptance run, that line said the key had the wrong scopes, yet tasks that started at the same moment with the same key were accepted, and a relaunch with nothing changed completed every library. It looked transient, so there was nothing to fix before the relaunch.
+
+The DRAGEN task retries such a refusal itself. It calls DRAGEN up to three times in all, a minute apart, and calls it again only when all of these hold for the call that failed:
+
+- its output has the refusal line, `LM server returned HTTP error`;
+- its output does not have `License Authentication Success`, so the refusal came before the run was licensed;
+- the work directory has no `Software_run_*_usage.txt`, so nothing was metered.
+
+Any other failure ends the task at once with DRAGEN's own exit status. Each call's output is kept in the work directory as `dragen_attempt_1.out`, `dragen_attempt_2.out` and so on, a library can then have more than one `dragen_run_*.log`, and each retry writes a `WARNING: the licence server refused DRAGEN on attempt ...` line to the task's error output. A dry run retries the same way. The number of calls and the wait between them are `ext.licence_attempts` and `ext.licence_retry_wait` (in seconds) for `DRAGEN_FIVEBASE` in a config file.
+
+If the last call is refused too, the task fails and the run stops as before. Then:
 
 1. Wait until the failed run has fully ended. Other DRAGEN tasks keep running after a failure and are metered as they finish; `kill -0 $(cat LAUNCH_DIR/.nextflow.pid)` fails once Nextflow has exited.
 2. Confirm that the refused task was not metered: its work directory has no `Software_run_*_usage.txt`. If in doubt, check Illumina's usage reporting.
