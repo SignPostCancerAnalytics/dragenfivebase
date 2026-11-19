@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Stand-in for the licensed DRAGEN binary, used only by tests.
-# It records its arguments and the fastq list in dragen_run_fake.log and
-# writes placeholder result files named like a real run's.
+# It records its arguments, the fastq list and the path in DRAGEN_API_KEY_FILE
+# (never the file's contents) in dragen_run_fake.log, and writes placeholder
+# result files named like a real run's.
 set -euo pipefail
 
 if [ "${1:-}" = "--version" ]; then
@@ -37,6 +38,7 @@ fi
 log="$out_dir/dragen_run_fake.log"
 echo "$*" > "$log"
 cat "$fastq_list" >> "$log"
+echo "DRAGEN_API_KEY_FILE=${DRAGEN_API_KEY_FILE:-<unset>}" >> "$log"
 
 if [ "$is_preview" = true ]; then
     exit 0

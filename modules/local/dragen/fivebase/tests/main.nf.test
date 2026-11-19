@@ -270,6 +270,67 @@ nextflow_process {
         }
     }
 
+    test("the API key travels as a path in the environment") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+                dragen_api_key_file = '/nonexistent/dummy-key-file.txt'
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def log = path(process.out.log[0][1]).text
+            assert log.contains('DRAGEN_API_KEY_FILE=/nonexistent/dummy-key-file.txt')
+            assert !log.contains('--api-key')
+        }
+    }
+
+    test("no dragen on PATH stops before DRAGEN") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fixtures"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            // The script holds the unexpanded variable; only the message itself shows a resolved PATH
+            assert process.errorReport.contains('ERROR: no dragen executable on PATH (PATH=/')
+            assert process.trace.tasks().size() == 1
+        }
+    }
+
     test("unknown layout stops before DRAGEN") {
 
         when {

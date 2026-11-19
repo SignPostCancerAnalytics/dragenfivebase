@@ -54,6 +54,11 @@ process DRAGEN_FIVEBASE {
     done
     """
     """
+    if ! command -v dragen >/dev/null 2>&1; then
+        echo "ERROR: no dragen executable on PATH (PATH=\$PATH). Set --dragen_home to the DRAGEN install directory." >&2
+        exit 1
+    fi
+
     current_open_files=\$(ulimit -n)
     case "\$current_open_files" in
         ''|*[!0-9]*) ;;
