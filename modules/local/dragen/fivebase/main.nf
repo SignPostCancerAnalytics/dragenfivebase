@@ -85,12 +85,13 @@ process DRAGEN_FIVEBASE {
         "${prefix}.bam.bai",
         "${prefix}.methyl_metrics.csv",
         "${prefix}.mapping_metrics.csv",
-        "${prefix}.CX_report.txt.gz",
         "${prefix}.M-bias.txt",
         "${prefix}-replay.json",
         'Software_run_stub_usage.txt',
     ]
+    def gzip_report = is_preview ? '' : "echo \"\" | gzip > ${prefix}.CX_report.txt.gz"
     """
     touch dragen_run_stub.log ${is_preview ? '' : result_files.join(' ')}
+    ${gzip_report}
     """
 }

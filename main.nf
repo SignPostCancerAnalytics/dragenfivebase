@@ -37,6 +37,9 @@ workflow SIGNPOSTCANCERANALYTICS_DRAGENFIVEBASE {
     //
     DRAGENFIVEBASE (
         samplesheet,
+        params.dragen_index,
+        "${projectDir}/assets/adapter_5base.fa",
+        params.dragen_metering_preview.toString().toLowerCase() != 'false',
         params.multiqc_config,
         params.multiqc_logo,
         params.multiqc_methods_description,
@@ -64,6 +67,7 @@ workflow {
         args,
         params.outdir,
         params.input,
+        params.dragen_index,
         params.help,
         params.help_full,
         params.show_hidden

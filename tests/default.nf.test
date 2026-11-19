@@ -1,13 +1,39 @@
+// The helpers are closures, not methods: nf-test resolves calls inside its blocks
+// against its own context, which cannot see script methods but does see script locals.
+def writeSamplesheet = { String directory, List<List<String>> rows ->
+    new File(directory).mkdirs()
+    def samplesheet = new File(directory, 'samplesheet.csv')
+    def lines = ['sample,fastq_1,fastq_2,genome'] + rows.collect { row -> (row + ['']).join(',') }
+    samplesheet.text = lines.join('\n') + '\n'
+    return samplesheet.path
+}
+
+def fastq = { String projectDir, String name ->
+    return "${projectDir}/tests/fixtures/fastq/${name}.fastq.gz".toString()
+}
+
+def twoLibraryRows = { String projectDir ->
+    return [
+        ['lib_a', fastq(projectDir, 'inline_R1'), fastq(projectDir, 'inline_R2')],
+        ['lib_b', fastq(projectDir, 'header_R1'), fastq(projectDir, 'header_R2')],
+        ['lib_b', fastq(projectDir, 'random_R1'), fastq(projectDir, 'random_R2')],
+    ]
+}
+
 nextflow_pipeline {
 
     name "Test pipeline"
     script "../main.nf"
     tag "pipeline"
 
-    test("-profile test") {
+    test("two libraries") {
+
+        options "-stub"
 
         when {
+            def samplesheet = writeSamplesheet("$launchDir/input", twoLibraryRows("$projectDir"))
             params {
+                input  = samplesheet
                 outdir = "$outputDir"
             }
         }
@@ -17,17 +43,112 @@ nextflow_pipeline {
             def stable_path = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
             // stable_content: All files in ${params.outdir}/ with stable content
             def stable_content = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            def stable_names = stable_path.collect { entry -> entry.toString() }
             assert workflow.success
+            assert workflow.trace.succeeded().count { task -> task.name.contains(':DRAGEN_FIVEBASE') } == 2
+            [
+                'dragen/lib_a/lib_a.methyl_metrics.csv',
+                'dragen/lib_b/dragen_run_stub.log',
+                'conversion/conversion_efficiency.tsv',
+                'multiqc/multiqc_report.html',
+            ].each { expected -> assert stable_names.contains(expected) }
+            assert !stable_names.contains('conversion/conversion_efficiency_mqc.tsv')
+            // Unlike the template, the snapshot leaves out pipeline_info/dragenfivebase_software_mqc_versions.yml:
+            // it records the python3 version of whichever environment runs the test
             assertAll(
                 { assert snapshot(
-                    // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
-                    removeNextflowVersion("$outputDir/pipeline_info/dragenfivebase_software_mqc_versions.yml"),
                     // All stable path name, with a relative path
                     stable_path,
                     // All files with stable contents
                     stable_content
                 ).match() }
             )
+        }
+    }
+
+    test("hash table without methyl_cg") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", twoLibraryRows("$projectDir"))
+            params {
+                input        = samplesheet
+                outdir       = "$outputDir"
+                dragen_index = "$projectDir/tests/fixtures/fastq"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('needs a hash table built with --ht-methylated-cg')
+            assert output.contains('tests/fixtures/fastq/methyl_cg is not a directory')
+        }
+    }
+
+    test("the same FASTQ listed twice") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    ['lib_a', fastq("$projectDir", 'inline_R1'), fastq("$projectDir", 'inline_R2')],
+                    ['lib_c', fastq("$projectDir", 'inline_R1'), fastq("$projectDir", 'inline_R2')],
+                ])
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output =~ /appear more than once in the samplesheet: \S*inline_R1\.fastq\.gz/
+        }
+    }
+
+    test("a row without fastq_2") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    ['lib_a', fastq("$projectDir", 'inline_R1'), ''],
+                ])
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+        }
+    }
+
+    test("metering preview") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", twoLibraryRows("$projectDir"))
+            params {
+                input                   = samplesheet
+                outdir                  = "$outputDir"
+                dragen_metering_preview = true
+            }
+        }
+
+        then {
+            assert workflow.success
+            assert new File("$outputDir/dragen/lib_a/dragen_run_stub.log").exists()
+            assert !new File("$outputDir/conversion").exists()
+            assert !new File("$outputDir/multiqc").exists()
         }
     }
 }

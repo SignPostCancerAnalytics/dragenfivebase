@@ -31,6 +31,7 @@ workflow PIPELINE_INITIALISATION {
     nextflow_cli_args //   array: List of positional nextflow CLI args
     outdir            //  string: The output directory where the results will be saved
     input             //  string: Path to input samplesheet
+    dragen_index      //  string: DRAGEN reference directory holding a methyl_cg hash table
     help              // boolean: Display help message and exit
     help_full         // boolean: Show the full help message
     show_hidden       // boolean: Show hidden parameters in the help message
@@ -82,28 +83,20 @@ workflow PIPELINE_INITIALISATION {
     )
 
     //
-    // Create channel from input file provided through params.input
+    // Check the reference and the samplesheet before any task starts
     //
+    assertFivebaseIndex(dragen_index)
+    def samplesheet_rows = samplesheetToList(input, "${projectDir}/assets/schema_input.json")
+    assertUniqueFastqs(samplesheet_rows)
 
-    channel
-        .fromList(samplesheetToList(input, "${projectDir}/assets/schema_input.json"))
-        .map {
-            meta, fastq_1, fastq_2 ->
-                if (!fastq_2) {
-                    return [ meta.id, meta + [ single_end:true ], [ fastq_1 ] ]
-                } else {
-                    return [ meta.id, meta + [ single_end:false ], [ fastq_1, fastq_2 ] ]
-                }
-        }
+    //
+    // One item per sample: rows sharing a sample are lanes, kept in samplesheet order
+    //
+    def ch_samplesheet = channel
+        .fromList(samplesheet_rows)
+        .map { meta, fastq_1, fastq_2 -> [ meta.id, meta, [ fastq_1, fastq_2 ] ] }
         .groupTuple()
-        .map { samplesheet ->
-            validateInputSamplesheet(samplesheet)
-        }
-        .map {
-            meta, fastqs ->
-                return [ meta, fastqs.flatten() ]
-        }
-        .set { ch_samplesheet }
+        .map { _id, metas, fastq_pairs -> [ metas[0], fastq_pairs.flatten() ] }
 
     emit:
     samplesheet = ch_samplesheet
@@ -144,18 +137,24 @@ workflow PIPELINE_COMPLETION {
 */
 
 //
-// Validate channels from input samplesheet
+// Stop when any FASTQ appears more than once in the samplesheet, in any row or column
 //
-def validateInputSamplesheet(input) {
-    def (metas, fastqs) = input[1..2]
-
-    // Check that multiple runs of the same sample are of the same datatype i.e. single-end / paired-end
-    def endedness_ok = metas.collect{ meta -> meta.single_end }.unique().size == 1
-    if (!endedness_ok) {
-        error("Please check input samplesheet -> Multiple runs of a sample must be of the same datatype i.e. single-end or paired-end: ${metas[0].id}")
+def assertUniqueFastqs(List rows) {
+    def fastq_paths = rows.collectMany { row -> row[1..-1].findAll { fastq -> fastq }.collect { fastq -> fastq.toString() } }
+    def repeated = fastq_paths.countBy { fastq -> fastq }.findAll { _fastq, count -> count > 1 }.keySet()
+    if (repeated) {
+        error("Each FASTQ may be listed only once, but these appear more than once in the samplesheet: ${repeated.join(', ')}")
     }
+}
 
-    return [ metas[0], fastqs ]
+//
+// Stop unless the DRAGEN reference holds the methylated-CpG hash table the 5-base recipe reads
+//
+def assertFivebaseIndex(String index) {
+    def methyl_cg = "${index}/methyl_cg"
+    if (!file(methyl_cg).isDirectory()) {
+        error("The 5-base recipe needs a hash table built with --ht-methylated-cg, but ${methyl_cg} is not a directory.")
+    }
 }
 //
 // Generate methods description for MultiQC
