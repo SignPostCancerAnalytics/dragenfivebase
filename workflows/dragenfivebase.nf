@@ -55,7 +55,8 @@ workflow DRAGENFIVEBASE {
     DRAGEN_FIVEBASE(
         ch_reads,
         file(dragen_index, checkIfExists: true),
-        file(adapters, checkIfExists: true)
+        file(adapters, checkIfExists: true),
+        metering_preview
     )
 
     //

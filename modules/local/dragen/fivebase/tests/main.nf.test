@@ -26,6 +26,7 @@ nextflow_process {
                 ])
                 input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
                 input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
                 """
             }
         }
@@ -70,6 +71,7 @@ nextflow_process {
                 ])
                 input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
                 input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
                 """
             }
         }
@@ -101,6 +103,7 @@ nextflow_process {
                 ])
                 input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
                 input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
                 """
             }
         }
@@ -130,6 +133,7 @@ nextflow_process {
                 ])
                 input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
                 input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
                 """
             }
         }
@@ -157,6 +161,7 @@ nextflow_process {
                 ])
                 input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
                 input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
                 """
             }
         }
@@ -172,7 +177,6 @@ nextflow_process {
         when {
             params {
                 dragen_home = "$projectDir/tests/fake_dragen"
-                dragen_metering_preview = true
             }
             process {
                 """
@@ -185,6 +189,7 @@ nextflow_process {
                 ])
                 input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
                 input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = true
                 """
             }
         }
@@ -198,12 +203,13 @@ nextflow_process {
         }
     }
 
-    test('the string "false" is not a preview') {
+    test("a replaced ext.args keeps the preview") {
+
+        config "./ext_args_replaced.config"
 
         when {
             params {
                 dragen_home = "$projectDir/tests/fake_dragen"
-                dragen_metering_preview = 'false'
             }
             process {
                 """
@@ -216,6 +222,7 @@ nextflow_process {
                 ])
                 input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
                 input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = true
                 """
             }
         }
@@ -223,17 +230,21 @@ nextflow_process {
         then {
             assert process.success
             def log = path(process.out.log[0][1]).text
-            assert !log.contains('--metering-preview')
-            assert process.out.methyl_metrics.size() == 1
+            assert log.contains('--methylation-reporting-exclude-read-bases 8')
+            assert log.contains('--metering-preview')
+            assert process.out.bam.size() == 0
+            assert process.out.methyl_metrics.size() == 0
+            assert process.out.usage.size() == 0
         }
     }
 
-    test("any other string is a preview") {
+    test("ext.args holding --metering-preview is refused") {
+
+        config "./ext_args_with_preview.config"
 
         when {
             params {
                 dragen_home = "$projectDir/tests/fake_dragen"
-                dragen_metering_preview = 'TRUE'
             }
             process {
                 """
@@ -246,15 +257,16 @@ nextflow_process {
                 ])
                 input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
                 input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = true
                 """
             }
         }
 
         then {
-            assert process.success
-            def log = path(process.out.log[0][1]).text
-            assert log.contains('--metering-preview')
-            assert process.out.methyl_metrics.size() == 0
+            assert process.failed
+            // Only the resolved message names the sample; the echoed source holds the placeholder
+            assert process.errorReport.contains("lib1: ext.args must not contain --metering-preview")
+            assert process.trace.tasks().size() == 0
         }
     }
 
@@ -275,6 +287,7 @@ nextflow_process {
                 ])
                 input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
                 input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
                 """
             }
         }

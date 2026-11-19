@@ -29,6 +29,8 @@ The launcher starts Nextflow in the background and returns. Follow a run with `t
 
 Only an explicit `false` (in any case, so `FALSE` too) starts a real run. Any other value that the schema accepts, such as `true` or `TRUE`, gives a free dry run; a value it rejects, such as `1`, stops the run at start-up. A misspelt parameter name is not a dry run either: `--dragen_metering_prevew`, or `--dragen-metering-preview` written with DRAGEN's hyphens, stops the run at start-up, before any task starts, as does any parameter the pipeline does not know. Leaving the flag out starts a real run, because the default is `false`. Write `--dragen_metering_preview false` when you mean a real run, so the command says so.
 
+The pipeline adds `--metering-preview` to the DRAGEN command itself; it is not part of the DRAGEN recipe in `ext.args`. A config that sets `ext.args` for `DRAGEN_FIVEBASE` replaces the whole recipe, including `--methylation-baseq-threshold`, so start from the recipe in `conf/modules.config` and add to it. Such a config cannot turn a dry run into a real run, and a recipe that contains `--metering-preview` itself is refused before DRAGEN starts.
+
 After a dry run, check that it exited cleanly and that each library's `dragen/<sample>/dragen_run_*.log` in the output directory ends with `This run will be metered as a 5-Base product.` and `Dry run requested: skipping run, no metering record emitted.` Only then start the real run. The size of the real run's charge comes from its input bases, as the next section explains.
 
 ### What a real run costs

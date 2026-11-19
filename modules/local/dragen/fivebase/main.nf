@@ -6,6 +6,7 @@ process DRAGEN_FIVEBASE {
     tuple val(meta), path(reads)
     path index
     path adapters
+    val metering_preview
 
     output:
     tuple val(meta), path('dragen_run_*.log')                                , emit: log
@@ -24,7 +25,8 @@ process DRAGEN_FIVEBASE {
     script:
     def args = task.ext.args ?: ''
     prefix = task.ext.prefix ?: "${meta.id}"
-    def is_preview = args.tokenize().contains('--metering-preview')
+    def is_preview = previewRequested(meta, args, metering_preview)
+    def preview_args = is_preview ? '--metering-preview' : ''
     def open_files = task.ext.open_files ?: 72000
     def inline_umi_trim_bases = 8   // 7 UMI bases and 1 linker base
     def trim_args = ''
@@ -72,14 +74,15 @@ process DRAGEN_FIVEBASE {
         --fastq-list fastq_list.csv \\
         --fastq-list-sample-id ${meta.id} \\
         ${trim_args} \\
-        ${args}
+        ${args} \\
+        ${preview_args}
     ${check_results}
     """
 
     stub:
     def args = task.ext.args ?: ''
     prefix = task.ext.prefix ?: "${meta.id}"
-    def is_preview = args.tokenize().contains('--metering-preview')
+    def is_preview = previewRequested(meta, args, metering_preview)
     def result_files = [
         "${prefix}.bam",
         "${prefix}.bam.bai",
@@ -94,4 +97,18 @@ process DRAGEN_FIVEBASE {
     touch dragen_run_stub.log ${is_preview ? '' : result_files.join(' ')}
     ${gzip_report}
     """
+}
+
+//
+// The dry-run switch has one owner: the boolean input. A recipe in ext.args that names
+// --metering-preview itself is refused, so replacing ext.args can never drop or fake it.
+//
+def previewRequested(meta, String args, metering_preview) {
+    if (!(metering_preview instanceof Boolean)) {
+        error("${meta.id}: metering_preview must be true or false, got '${metering_preview}'")
+    }
+    if (args.contains('--metering-preview')) {
+        error("${meta.id}: ext.args must not contain --metering-preview; the dry run is set by --dragen_metering_preview")
+    }
+    return metering_preview
 }

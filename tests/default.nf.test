@@ -193,8 +193,58 @@ nextflow_pipeline {
         then {
             assert workflow.success
             assert new File("$outputDir/dragen/lib_a/dragen_run_stub.log").exists()
+            assert !new File("$outputDir/dragen/lib_a/lib_a.bam").exists()
             assert !new File("$outputDir/conversion").exists()
             assert !new File("$outputDir/multiqc").exists()
+        }
+    }
+
+    // Command-line values arrive as strings: these two runs use the real scripts and the fake DRAGEN
+
+    test('the string "false" is not a preview') {
+
+        options "--dragen_metering_preview false"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    ['lib_a', fastq("$projectDir", 'inline_R1'), fastq("$projectDir", 'inline_R2')],
+                ])
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            assert workflow.success
+            def log = new File("$outputDir/dragen/lib_a/dragen_run_fake.log").text
+            assert !log.contains('--metering-preview')
+            assert new File("$outputDir/dragen/lib_a/lib_a.methyl_metrics.csv").exists()
+            assert new File("$outputDir/conversion/conversion_efficiency.tsv").exists()
+        }
+    }
+
+    test("any other string is a preview") {
+
+        options "--dragen_metering_preview TRUE"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    ['lib_a', fastq("$projectDir", 'inline_R1'), fastq("$projectDir", 'inline_R2')],
+                ])
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            assert workflow.success
+            def log = new File("$outputDir/dragen/lib_a/dragen_run_fake.log").text
+            assert log.contains('--metering-preview')
+            assert !new File("$outputDir/dragen/lib_a/lib_a.methyl_metrics.csv").exists()
+            assert !new File("$outputDir/dragen/lib_a/lib_a.bam").exists()
+            assert !new File("$outputDir/conversion").exists()
         }
     }
 }
