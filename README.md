@@ -20,7 +20,7 @@ sample,fastq_1,fastq_2
 LIB_A,/path/to/LIB_A_S1_L001_R1_001.fastq.gz,/path/to/LIB_A_S1_L001_R2_001.fastq.gz
 ```
 
-Then, from a login shell on cayuga, start the dry run, which reports the usage DRAGEN would meter and charges nothing:
+Then, from a login shell on cayuga, start the dry run. It charges nothing: DRAGEN checks that it accepts the licence, the reference and the command line, says which product the run would be metered as, and stops without analysing:
 
 ```bash
 scripts/cayuga_launch.sh /path/to/launch/preview /path/to/samplesheet.csv /path/to/results-preview \

@@ -7,7 +7,7 @@ Every real run of this pipeline is metered by Illumina and costs money. Always s
 From a login shell on cayuga, in a checkout of this repository:
 
 ```bash
-# 1. Dry run: free. DRAGEN reports the usage it would meter and the pipeline stops there.
+# 1. Dry run: free. DRAGEN checks the licence, reference and arguments, and the pipeline stops there.
 scripts/cayuga_launch.sh /path/to/launch/preview /path/to/samplesheet.csv /path/to/results-preview \
     --dragen_metering_preview
 
@@ -22,14 +22,14 @@ The launcher starts Nextflow in the background and returns. Follow a run with `t
 
 `--dragen_metering_preview` switches the run between the two modes:
 
-| How you start it                                                          | What happens                                                                                                                                                                                                 |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--dragen_metering_preview` (or with any value other than `false`)        | Dry run. Every DRAGEN call gets `--metering-preview`, which reports the usage the run would meter without analysing or charging. The workflow stops after DRAGEN: no conversion table and no MultiQC report. |
-| `--dragen_metering_preview false`, or the flag left out (default `false`) | Real run. DRAGEN aligns and calls methylation for every library, and each library is metered.                                                                                                                |
+| How you start it                                                          | What happens                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--dragen_metering_preview` (or with any value other than `false`)        | Dry run. Every DRAGEN call gets `--metering-preview`: DRAGEN checks the licence, the reference and the arguments, names the product the run would be metered as, and stops without analysing or charging. It gives no number of bases. The workflow stops after DRAGEN: no conversion table and no MultiQC report. |
+| `--dragen_metering_preview false`, or the flag left out (default `false`) | Real run. DRAGEN aligns and calls methylation for every library, and each library is metered.                                                                                                                                                                                                                      |
 
 Only an explicit `false` (in any case, so `FALSE` too) starts a real run, so a typo or a value such as `TRUE` or `1` gives a free dry run. Leaving the flag out also starts a real run, because the default is `false`. Write `--dragen_metering_preview false` when you mean a real run, so the command says so.
 
-After a dry run, check that it exited cleanly and read each library's `dragen/<sample>/dragen_run_*.log` in the output directory for the usage DRAGEN reports. Only then start the real run.
+After a dry run, check that it exited cleanly and that each library's `dragen/<sample>/dragen_run_*.log` in the output directory ends with `This run will be metered as a 5-Base product.` and `Dry run requested: skipping run, no metering record emitted.` Only then start the real run. The size of the real run's charge comes from its input bases, as the next section explains.
 
 ### What a real run costs
 

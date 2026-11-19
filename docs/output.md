@@ -16,16 +16,16 @@ A dry run (`--dragen_metering_preview`) stops after DRAGEN, so it writes no BAM,
 
 One directory per library, holding what DRAGEN wrote:
 
-| File                                                                   | Content                                                           |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `<sample>.bam`, `<sample>.bam.bai`                                     | Sorted, duplicate-marked alignments and their index               |
-| `<sample>*CX_report.txt.gz`                                            | Cytosine reports                                                  |
-| `<sample>*M-bias.txt`                                                  | M-bias reports, overlapping read pairs included                   |
-| `<sample>.methyl_metrics.csv`                                          | Methylation metrics; the conversion table is computed from these  |
-| `<sample>.*.csv`, `<sample>.metrics.json`, `<sample>.insert-stats.tab` | Every other DRAGEN metrics file, such as mapping and time metrics |
-| `Software_run_*_usage.txt`                                             | The 5-Base usage this library was metered for                     |
-| `dragen_run_*.log`                                                     | The DRAGEN log; in a dry run, the usage DRAGEN would meter        |
-| `<sample>-replay.json`                                                 | DRAGEN's record of the options it ran with                        |
+| File                                                                   | Content                                                                                                                               |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `<sample>.bam`, `<sample>.bam.bai`                                     | Sorted, duplicate-marked alignments and their index                                                                                   |
+| `<sample>*CX_report.txt.gz`                                            | Cytosine reports                                                                                                                      |
+| `<sample>*M-bias.txt`                                                  | M-bias reports, overlapping read pairs included                                                                                       |
+| `<sample>.methyl_metrics.csv`                                          | Methylation metrics; the conversion table is computed from these                                                                      |
+| `<sample>.*.csv`, `<sample>.metrics.json`, `<sample>.insert-stats.tab` | Every other DRAGEN metrics file, such as mapping and time metrics                                                                     |
+| `Software_run_*_usage.txt`                                             | The 5-Base usage this library was metered for                                                                                         |
+| `dragen_run_*.log`                                                     | The DRAGEN log; in a dry run, whether the licence, reference and arguments were accepted, and the product the run would be metered as |
+| `<sample>-replay.json`                                                 | DRAGEN's record of the options it ran with                                                                                            |
 
 ## `conversion/conversion_efficiency.tsv`
 

@@ -97,7 +97,7 @@
                 },
                 "dragen_metering_preview": {
                     "type": "boolean",
-                    "description": "Run DRAGEN with --metering-preview: report the usage a run would meter, without analysing or charging."
+                    "description": "Run DRAGEN with --metering-preview: check the licence, reference and arguments, without analysing or charging."
                 },
                 "dragen_max_forks": {
                     "type": "integer",

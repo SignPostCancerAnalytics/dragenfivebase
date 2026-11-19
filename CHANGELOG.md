@@ -11,7 +11,7 @@ First version of SignPostCancerAnalytics/dragenfivebase, created with the [nf-co
 
 - `FASTQ_UMI_LAYOUT`: decides from the start of each FASTQ whether a library carries its UMIs inline or in the read names, and stops the run when it cannot tell.
 - `DRAGEN_FIVEBASE`: one DRAGEN 4.6.2 run per library, all lanes together, with the 5-base methylation recipe and inline-UMI trimming. DRAGEN tasks are never retried, at most `--dragen_max_forks` run at once, and the API key travels only as a path.
-- `--dragen_metering_preview`: a free dry run that reports the usage DRAGEN would meter and stops after DRAGEN. Only an explicit `false` starts a metered run.
+- `--dragen_metering_preview`: a free dry run in which DRAGEN checks the licence, the reference and the arguments without analysing; the workflow stops after DRAGEN. Only an explicit `false` starts a metered run.
 - `CONVERSION_SUMMARY`: `conversion_efficiency.tsv` with the pUC19 and lambda conversion rates, Wilson 95% intervals and flags, per library and pooled.
 - Start-up checks: the reference must hold a `methyl_cg` hash table, and no FASTQ may appear twice in the samplesheet.
 - The `cayuga` profile and `scripts/cayuga_launch.sh`.
