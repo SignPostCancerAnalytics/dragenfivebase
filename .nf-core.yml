@@ -2,9 +2,14 @@ repository_type: pipeline
 
 nf_core_version: 4.2.2
 
+# Each lint exception has its reason above it. Most come from the template features
+# skipped in the `template:` block below; nf-core pipelines create wrote them.
 lint:
   files_unchanged:
+    # license skipped: no licence file is added until that business decision is made
     - LICENSE
+    # github and ci skipped: no issue or pull request templates, no Dockstore file and no
+    # nf-core CI workflows; CI is the hand-written .github/workflows/ci.yml
     - .github/ISSUE_TEMPLATE/bug_report.yml
     - .github/ISSUE_TEMPLATE/config.yml
     - .github/ISSUE_TEMPLATE/feature_request.yml
@@ -13,47 +18,62 @@ lint:
     - .github/workflows/pr-comment.yml
     - .github/workflows/linting.yml
     - .github/.dockstore.yml
+    # codespaces skipped: the generated CONTRIBUTING.md leaves out the Codespaces section
     - docs/CONTRIBUTING.md
+    # rocrate and email skipped: the generated .prettierignore leaves out their files
     - .prettierignore
-    - .prettierignore
+    # not an nf-core pipeline: no code of conduct or nf-core logos, and the template
+    # writes its own versions of these files
     - CODE_OF_CONDUCT.md
     - assets/nf-core-dragenfivebase_logo_light.png
     - docs/images/nf-core-dragenfivebase_logo_light.png
     - docs/images/nf-core-dragenfivebase_logo_dark.png
-    - .github/ISSUE_TEMPLATE/bug_report.yml
-    - .github/PULL_REQUEST_TEMPLATE.md
     - assets/email_template.txt
     - docs/README.md
   nextflow_config:
+    # nf_core_configs skipped: no institutional configs are loaded; resources are set in
+    # conf/base.config and the cluster in conf/cayuga.config
     - process.cpus
     - process.memory
     - process.time
     - custom_config
     - params.custom_config_version
     - params.custom_config_base
+    # not an nf-core pipeline: the manifest names SignPostCancerAnalytics, not nf-core
     - manifest.name
     - manifest.homePage
   multiqc_config:
+    # not an nf-core pipeline: the report carries no nf-core report comment
     - report_comment
   files_exist:
+    # github skipped: skipping it also removes .gitattributes, which nf-core 4.2.2 lint
+    # still expects
+    - .gitattributes
+    - .github/ISSUE_TEMPLATE/bug_report.yml
+    - .github/ISSUE_TEMPLATE/feature_request.yml
+    - .github/PULL_REQUEST_TEMPLATE.md
+    - .github/.dockstore.yml
+    - docs/CONTRIBUTING.md
+    # ci skipped: no nf-core CI workflows (spec 4.8); CI is the hand-written
+    # .github/workflows/ci.yml
     - .github/workflows/branch.yml
     - .github/workflows/nf-test.yml
     - .github/actions/get-shards/action.yml
     - .github/actions/nf-test/action.yml
     - .github/workflows/pr-comment.yml
     - .github/workflows/linting.yml
+    # license skipped: no licence file is added until that business decision is made
     - LICENSE
+    # igenomes and nf_core_configs skipped: the reference is a DRAGEN hash table given
+    # by --dragen_index
     - conf/igenomes.config
     - conf/igenomes_ignored.config
-    - .github/ISSUE_TEMPLATE/bug_report.yml
-    - .github/ISSUE_TEMPLATE/feature_request.yml
-    - .github/PULL_REQUEST_TEMPLATE.md
-    - .github/.dockstore.yml
-    - docs/CONTRIBUTING.md
+    # email skipped: the pipeline sends no completion email
     - assets/email_template.html
     - assets/sendmail_template.txt
     - assets/email_template.txt
-    - conf/igenomes.config
+    # not an nf-core pipeline: no code of conduct, nf-core logos or issue chooser, and no
+    # AWS test workflows (spec 4.8), because DRAGEN cannot run there without a licence
     - CODE_OF_CONDUCT.md
     - assets/nf-core-dragenfivebase_logo_light.png
     - docs/images/nf-core-dragenfivebase_logo_light.png
@@ -62,9 +82,10 @@ lint:
     - .github/workflows/awstest.yml
     - .github/workflows/awsfulltest.yml
   readme:
-    - nextflow_badge
+    # github_badges skipped: the README carries no badges
     - nextflow_badge
     - nfcore_template_badge
+  # nf_core_configs skipped: no institutional configs are included
   included_configs: false
 
 template:
@@ -74,7 +95,6 @@ template:
   author: Ashley Doane
   version: 0.1.0dev
   force: true
-  outdir: /var/folders/jf/wz4vtwt570sd9lp0r8lm4x1m0000gn/T/tmp.p8C69B4R8A/pipeline
   skip_features:
     - github
     - ci

@@ -2,73 +2,47 @@
 
 ## Introduction
 
-**SignPostCancerAnalytics/dragenfivebase** is a bioinformatics pipeline that ...
+**SignPostCancerAnalytics/dragenfivebase** runs Illumina DRAGEN 4.6.2 in software mode on 5-base sequencing libraries, through Slurm on the WCM cluster cayuga. It takes paired-end FASTQs and, for each library:
 
-<!-- TODO nf-core:
-   Complete this sentence with a 2-3 sentence summary of what types of data the pipeline ingests, a brief overview of the
-   major pipeline sections and the types of output it produces. You're giving an overview to someone new
-   to nf-core here, in 15-20 seconds. For an example, see https://github.com/nf-core/rnaseq/blob/master/README.md#introduction
--->
+1. Reads the start of every FASTQ to find whether the UMIs are inline or in the read names, and stops if it cannot tell.
+2. Runs DRAGEN once to align, sort, mark duplicates and call methylation against Illumina's hg38 v6 pangenome reference, trimming inline UMIs when present.
+3. Computes the conversion efficiency and off-target conversion from the pUC19 and lambda spike-ins, with 95% intervals and flags. The table also has a row pooled over the whole run.
+4. Collects the DRAGEN metrics and the conversion table in a [MultiQC](https://seqera.io/multiqc/) report.
 
-<!-- TODO nf-core: Include a figure that guides the user through the major workflow steps. Many nf-core
-     workflows use the "tube map" design for that. See https://nf-co.re/docs/community/brand/workflow-schematics#examples for examples.   -->
-<!-- TODO nf-core: Fill in short bullet-pointed list of the default steps in the pipeline -->2. Present QC for raw reads ([`MultiQC`](http://multiqc.info/))
+DRAGEN is licensed per use: **every real run is metered and costs money**. Always run the free dry run first.
 
 ## Usage
 
-> [!NOTE]
-> If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/get_started/environment_setup/overview) on how to set-up Nextflow. Make sure to [test your setup](https://nf-co.re/docs/get_started/run-your-first-pipeline) with `-profile test` before running the workflow on actual data.
-
-<!-- TODO nf-core: Describe the minimum required steps to execute the pipeline, e.g. how to prepare samplesheets.
-     Explain what rows and columns represent. For instance (please edit as appropriate):
-
-First, prepare a samplesheet with your input data that looks as follows:
-
-`samplesheet.csv`:
+Make a samplesheet with one row per lane; rows that share a `sample` are lanes of one library:
 
 ```csv
 sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
+LIB_A,/path/to/LIB_A_S1_L001_R1_001.fastq.gz,/path/to/LIB_A_S1_L001_R2_001.fastq.gz
 ```
 
-Each row represents a fastq file (single-end) or a pair of fastq files (paired end).
-
--->
-
-Now, you can run the pipeline using:
-
-<!-- TODO nf-core: update the following command to include all required parameters for a minimal example -->
+Then, from a login shell on cayuga, start the dry run, which reports the usage DRAGEN would meter and charges nothing:
 
 ```bash
-nextflow run SignPostCancerAnalytics/dragenfivebase \
-   -profile <docker/singularity/.../institute> \
-   --input samplesheet.csv \
-   --outdir <OUTDIR>
+scripts/cayuga_launch.sh /path/to/launch/preview /path/to/samplesheet.csv /path/to/results-preview \
+    --dragen_metering_preview
 ```
 
-> [!WARNING]
-> Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/running/run-pipelines#using-parameter-files).
+When the dry run has finished cleanly, start the real, metered run:
+
+```bash
+scripts/cayuga_launch.sh /path/to/launch/run /path/to/samplesheet.csv /path/to/results \
+    --dragen_metering_preview false
+```
+
+The [usage documentation](docs/usage.md) covers the samplesheet, the reference, the API key, what a run costs, and how to continue after a failure. The [output documentation](docs/output.md) describes every result and each column of the conversion table.
 
 ## Credits
 
 SignPostCancerAnalytics/dragenfivebase was originally written by Ashley Doane.
 
-We thank the following people for their extensive assistance in the development of this pipeline:
-
-<!-- TODO nf-core: If applicable, make list of people who have also contributed -->
-
-## Contributions and Support
-
-If you would like to contribute to this pipeline, please see the [contributing guidelines](docs/CONTRIBUTING.md).
-
 ## Citations
 
-<!-- TODO nf-core: Add citation for pipeline after first release. Uncomment lines below and update Zenodo doi and badge at the top of this file. -->
-<!-- If you use SignPostCancerAnalytics/dragenfivebase for your analysis, please cite it using the following doi: [10.5281/zenodo.XXXXXX](https://doi.org/10.5281/zenodo.XXXXXX) -->
-
-<!-- TODO nf-core: Add bibliography of tools and data used in your pipeline -->
-
-An extensive list of references for the tools used by the pipeline can be found in the [`CITATIONS.md`](CITATIONS.md) file.
+The tools the pipeline uses are listed in [`CITATIONS.md`](CITATIONS.md).
 
 This pipeline uses code and infrastructure developed and maintained by the [nf-core](https://nf-co.re) community, reused here under the [MIT license](https://github.com/nf-core/tools/blob/main/LICENSE).
 

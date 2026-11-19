@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: pytest tests/python -q
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: nf-core/setup-nextflow@v3
+        with:
+          version: "26.04.1"
+      - run: pip install nf-core==4.2.2
+      - run: nf-core pipelines lint
+
+  nf-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # The MultiQC module asks multiqc for its version even in a stub run, and CI has no container engine
+      - run: pip install multiqc
+      - uses: nf-core/setup-nextflow@v3
+        with:
+          version: "26.04.1"
+      - uses: nf-core/setup-nf-test@v2
+        with:
+          version: "0.9.5"
+      - run: nf-test test

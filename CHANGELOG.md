@@ -3,14 +3,24 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## v0.1.0dev - [unreleased<!-- TODO nf-core: replace with date on release -->]
+## v0.1.0dev - [unreleased]
 
-Initial release of SignPostCancerAnalytics/dragenfivebase, created with the [nf-core](https://nf-co.re/) template.
+First version of SignPostCancerAnalytics/dragenfivebase, created with the [nf-core](https://nf-co.re/) template 4.2.2.
 
 ### `Added`
 
-### `Fixed`
+- `FASTQ_UMI_LAYOUT`: decides from the start of each FASTQ whether a library carries its UMIs inline or in the read names, and stops the run when it cannot tell.
+- `DRAGEN_FIVEBASE`: one DRAGEN 4.6.2 run per library, all lanes together, with the 5-base methylation recipe and inline-UMI trimming. DRAGEN tasks are never retried, at most `--dragen_max_forks` run at once, and the API key travels only as a path.
+- `--dragen_metering_preview`: a free dry run that reports the usage DRAGEN would meter and stops after DRAGEN. Only an explicit `false` starts a metered run.
+- `CONVERSION_SUMMARY`: `conversion_efficiency.tsv` with the pUC19 and lambda conversion rates, Wilson 95% intervals and flags, per library and pooled.
+- Start-up checks: the reference must hold a `methyl_cg` hash table, and no FASTQ may appear twice in the samplesheet.
+- The `cayuga` profile and `scripts/cayuga_launch.sh`.
+- A GitHub Actions workflow running the Python tests, `nf-core pipelines lint` and the nf-test stub tests.
 
 ### `Dependencies`
 
-### `Deprecated`
+| Dependency | Version                            |
+| ---------- | ---------------------------------- |
+| DRAGEN     | 4.6.2                              |
+| Nextflow   | 25.10.4 or later; runs use 26.04.1 |
+| MultiQC    | 1.35                               |

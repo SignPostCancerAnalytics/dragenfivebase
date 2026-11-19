@@ -1,199 +1,141 @@
 # SignPostCancerAnalytics/dragenfivebase: Usage
 
-> _Documentation of pipeline parameters is generated automatically from the pipeline schema and can no longer be found in markdown files._
+Every real run of this pipeline is metered by Illumina and costs money. Always start with a dry run, which is free, and read its result before you start a real run. Both are started with `scripts/cayuga_launch.sh` on the WCM cluster cayuga.
 
-## Introduction
+## Quick start on cayuga
 
-<!-- TODO nf-core: Add documentation about anything specific to running your pipeline. For general topics, please point to (and add to) the main nf-core website. -->
-
-## Samplesheet input
-
-You will need to create a samplesheet with information about the samples you would like to analyse before running the pipeline. Use this parameter to specify its location. It has to be a comma-separated file with 3 columns, and a header row as shown in the examples below.
+From a login shell on cayuga, in a checkout of this repository:
 
 ```bash
---input '[path to samplesheet file]'
+# 1. Dry run: free. DRAGEN reports the usage it would meter and the pipeline stops there.
+scripts/cayuga_launch.sh /path/to/launch/preview /path/to/samplesheet.csv /path/to/results-preview \
+    --dragen_metering_preview
+
+# 2. Real run: metered. Start it only after the dry run finished cleanly.
+scripts/cayuga_launch.sh /path/to/launch/run /path/to/samplesheet.csv /path/to/results \
+    --dragen_metering_preview false
 ```
 
-### Multiple runs of the same sample
+The launcher starts Nextflow in the background and returns. Follow a run with `tail -f /path/to/launch/run/nextflow.out`.
 
-The `sample` identifiers have to be the same when you have re-sequenced the same sample more than once e.g. to increase sequencing depth. The pipeline will concatenate the raw reads before performing any downstream analysis. Below is an example for the same sample sequenced across 3 lanes:
+## Dry run and real run
+
+`--dragen_metering_preview` switches the run between the two modes:
+
+| How you start it                                                          | What happens                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--dragen_metering_preview` (or with any value other than `false`)        | Dry run. Every DRAGEN call gets `--metering-preview`, which reports the usage the run would meter without analysing or charging. The workflow stops after DRAGEN: no conversion table and no MultiQC report. |
+| `--dragen_metering_preview false`, or the flag left out (default `false`) | Real run. DRAGEN aligns and calls methylation for every library, and each library is metered.                                                                                                                |
+
+Only an explicit `false` (in any case, so `FALSE` too) starts a real run, so a typo or a value such as `TRUE` or `1` gives a free dry run. Leaving the flag out also starts a real run, because the default is `false`. Write `--dragen_metering_preview false` when you mean a real run, so the command says so.
+
+After a dry run, check that it exited cleanly and read each library's `dragen/<sample>/dragen_run_*.log` in the output directory for the usage DRAGEN reports. Only then start the real run.
+
+### What a real run costs
+
+Illumina meters 5-Base usage in bases. In the one measured run, a library of 210,000 read pairs was metered at 63,495,802 bases, which equals its input bases, so expect a library to be metered for its input bases. The 35 libraries of the test pool together come to about 1 Gb. Illumina's price list does not give the rate per gigabase, so this document cannot turn usage into a price.
+
+Each finished library writes its metered usage to `dragen/<sample>/Software_run_*_usage.txt`.
+
+### When a DRAGEN task fails
+
+A failed DRAGEN task is not retried. Retrying would start a second metered run, so the DRAGEN tasks have `maxRetries = 0` and `errorStrategy = 'finish'`: after a failure no new tasks start, the running ones finish, and the run ends as failed.
+
+To continue, fix the cause and run the same launcher command again, with the same `LAUNCH_DIR`. The launcher always passes `-resume`, and Nextflow keeps its cache in the launch directory, so libraries that already finished are taken from the cache and are not metered again. Only the failed library and the ones that never started run again.
+
+Changing the DRAGEN recipe (the arguments in `conf/modules.config`, `--methylation_baseq_threshold` or the DRAGEN module) or the reference invalidates the cache, so every library runs again and is metered again. For the 35-library test pool that is about 1 Gb of usage. Changing a library's FASTQs reruns that library.
+
+At most four DRAGEN tasks run at once. Change this with `--dragen_max_forks`.
+
+## The launcher
+
+```bash
+scripts/cayuga_launch.sh LAUNCH_DIR SAMPLESHEET OUTDIR [nextflow args...]
+```
+
+- `LAUNCH_DIR` is created if needed. Nextflow runs there and keeps its `work/` directory, its cache and its logs there. `nextflow.out` holds Nextflow's own output, and `.nextflow.log` holds its full log.
+- `SAMPLESHEET` and `OUTDIR` become `--input` and `--outdir`. Relative paths are taken from the directory you start the launcher in.
+- Any further arguments go to `nextflow run` unchanged.
+- It runs `nextflow -bg run <repository> -profile cayuga -resume`. The repository is the checkout that holds the script.
+
+Start it from a login shell. A login shell on cayuga has already run `module load java/jdk22`, which is where Java comes from; the launcher stops with a message if `java` is not on `PATH`. The launcher uses the Nextflow at `~/.local/bin/nextflow` and sets `NXF_VER=26.04.1`, because the shell's own `NXF_VER=25.10.2` is older than this pipeline accepts.
+
+To stop a run, `kill $(cat LAUNCH_DIR/.nextflow.pid)`. Nextflow then cancels its Slurm jobs.
+
+## The cayuga profile
+
+`-profile cayuga` (in `conf/cayuga.config`) sends tasks to Slurm on the `scu-cpu` partition, with at most 300 queued jobs and 30 submissions a minute, and runs the Python and MultiQC steps in Singularity. It also sets the three DRAGEN paths:
+
+| Parameter               | Value on cayuga                                                                                                 |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--dragen_home`         | `/home/fs01/asd2007/software/dragen-softwaremode-4.6.2.el8.x86_64`                                              |
+| `--dragen_api_key_file` | the path of `illumina-api-key-dragen.txt` in that directory                                                     |
+| `--dragen_index`        | `/athena/elementolab/scratch/asd2007/sp/reference/dragen/hg38-alt_masked.cnv.graph.hla.methyl_cg.rna-12-r6.0-1` |
+
+DRAGEN itself runs on the node from `--dragen_home`, not in a container. Each DRAGEN task asks for 32 CPUs, 256 GB and 2 hours.
+
+## The API key
+
+The pipeline only ever handles the path of the key file. `--dragen_api_key_file` names that file, and the DRAGEN tasks receive the path as the environment variable `DRAGEN_API_KEY_FILE`, which DRAGEN reads. The pipeline never reads the key, never copies it into a work directory and never passes it to DRAGEN as an argument.
+
+Never put the key on a command line: not on the launcher's, not in `ext.args`, and not through DRAGEN's own licence options. A command line is saved in the Nextflow log, in the task scripts under `work/` and in the MultiQC report. On cayuga the profile already sets the path. To use another key file, give its path with `--dragen_api_key_file /path/to/key-file`, and keep the file readable only by you.
+
+## Samplesheet
+
+The samplesheet is a CSV file with a header row and three columns:
 
 ```csv title="samplesheet.csv"
 sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
-CONTROL_REP1,AEG588A1_S1_L003_R1_001.fastq.gz,AEG588A1_S1_L003_R2_001.fastq.gz
-CONTROL_REP1,AEG588A1_S1_L004_R1_001.fastq.gz,AEG588A1_S1_L004_R2_001.fastq.gz
+LIB_A,/path/to/LIB_A_S1_L001_R1_001.fastq.gz,/path/to/LIB_A_S1_L001_R2_001.fastq.gz
+LIB_A,/path/to/LIB_A_S1_L002_R1_001.fastq.gz,/path/to/LIB_A_S1_L002_R2_001.fastq.gz
+LIB_B,/path/to/LIB_B_S2_L001_R1_001.fastq.gz,/path/to/LIB_B_S2_L001_R2_001.fastq.gz
 ```
 
-### Full samplesheet
+| Column    | Description                                                                                                      |
+| --------- | ---------------------------------------------------------------------------------------------------------------- |
+| `sample`  | Library name. It becomes a file prefix, so it may hold only letters, digits, `.`, `_` and `-`.                   |
+| `fastq_1` | Path to the gzipped read 1 FASTQ (`.fastq.gz` or `.fq.gz`), with no spaces. The file must exist.                 |
+| `fastq_2` | Path to the gzipped read 2 FASTQ, with the same rules. Both reads are required; single-end data is not accepted. |
 
-The pipeline will auto-detect whether a sample is single- or paired-end using the information provided in the samplesheet. The samplesheet can have as many columns as you desire, however, there is a strict requirement for the first 3 columns to match those defined in the table below.
+Rows that share a `sample` are lanes of one library. They go to one DRAGEN run, as lanes 1, 2 and so on in samplesheet order, and give one set of results. Other columns, such as an empty `genome` column, are ignored. Each FASTQ may appear only once in the whole samplesheet, because a file listed under two libraries would be metered twice; the run stops at start-up if one repeats.
 
-A final samplesheet file consisting of both single- and paired-end data may look something like the one below. This is for 6 samples, where `TREATMENT_REP3` has been sequenced twice.
+## Reference
 
-```csv title="samplesheet.csv"
-sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
-CONTROL_REP2,AEG588A2_S2_L002_R1_001.fastq.gz,AEG588A2_S2_L002_R2_001.fastq.gz
-CONTROL_REP3,AEG588A3_S3_L002_R1_001.fastq.gz,AEG588A3_S3_L002_R2_001.fastq.gz
-TREATMENT_REP1,AEG588A4_S4_L003_R1_001.fastq.gz,
-TREATMENT_REP2,AEG588A5_S5_L003_R1_001.fastq.gz,
-TREATMENT_REP3,AEG588A6_S6_L003_R1_001.fastq.gz,
-TREATMENT_REP3,AEG588A6_S6_L004_R1_001.fastq.gz,
-```
+`--dragen_index` points at a prebuilt DRAGEN hash table. It must hold the methylated-CpG table as a `methyl_cg/` directory at its top level, and the run stops at start-up if it does not.
 
-| Column    | Description                                                                                                                                                                            |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sample`  | Custom sample name. This entry will be identical for multiple sequencing libraries/runs from the same sample. Spaces in sample names are automatically converted to underscores (`_`). |
-| `fastq_1` | Full path to FastQ file for Illumina short reads 1. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
-| `fastq_2` | Full path to FastQ file for Illumina short reads 2. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
-
-An [example samplesheet](../assets/samplesheet.csv) has been provided with the pipeline.
-
-## Running the pipeline
-
-The typical command for running the pipeline is as follows:
+The pipeline uses Illumina's hg38 v6 pangenome table, hash table version 12, for DRAGEN 4.5 and 4.6. On cayuga it is already unpacked and the profile points at it. To install it elsewhere:
 
 ```bash
-nextflow run SignPostCancerAnalytics/dragenfivebase --input ./samplesheet.csv --outdir ./results  -profile docker
+curl -O https://webdata.illumina.com/downloads/software/dragen/resource-files/4.5/hash-tables/hg38-alt_masked.cnv.graph.hla.methyl_cg.rna-12-r6.0-1.tar.gz
+echo "4f5d1dbc8c4c934d15ef3d415d545c832d7fd9f3a1fbb7d83e4b14f90becbd93  hg38-alt_masked.cnv.graph.hla.methyl_cg.rna-12-r6.0-1.tar.gz" | sha256sum -c -
+tar -xzf hg38-alt_masked.cnv.graph.hla.methyl_cg.rna-12-r6.0-1.tar.gz
 ```
 
-This will launch the pipeline with the `docker` configuration profile. See below for more information about profiles.
+Then pass the unpacked directory that holds `methyl_cg/` as `--dragen_index`. The unpacked table takes about 38 GB.
 
-Note that the pipeline will create the following files in your working directory:
+## UMI layouts
 
-```bash
-work                # Directory containing the nextflow working files
-<OUTDIR>            # Finished results in specified location (defined with --outdir)
-.nextflow_log       # Log file from Nextflow
-# Other nextflow hidden files, eg. history of pipeline runs and old logs.
-```
+Before DRAGEN runs, the pipeline reads the first 20,000 reads of every FASTQ of a library and decides where the library carries its UMIs. The layout decides how DRAGEN is called.
 
-If you wish to repeatedly use the same parameters for multiple runs, rather than specifying each flag in the command, you can specify these in a params file.
+- **`inline`**: no read name carries a UMI, and at least 80% of the sampled reads start with one of the 120 commonest 7-base sequences. Each read opens with a 7-base UMI and one linker base. DRAGEN trims 8 bases from the 5' end of read 1 and read 2, and trims the adapter `CTGTCTCTTATACACATCT` (in `assets/adapter_5base.fa`) from both reads.
+- **`header`**: every sampled read name carries a `UMI1+UMI2` field as its eighth colon-separated field. DRAGEN runs the same recipe without the trimming and without UMI collapsing. **This path has not been run on real data**, and the pipeline logs a warning for every `header` library.
 
-Pipeline settings can be provided in a `yaml` or `json` file via `-params-file <file>`.
+The run stops with a message naming the file when:
 
-> [!WARNING]
-> Do not use `-c <file>` to specify parameters as this will result in errors. Custom config files specified with `-c` must only be used for [tuning process resource specifications](https://nf-co.re/docs/running/run-pipelines#configuring-pipelines), other infrastructural tweaks (such as output directories), or module arguments (args).
+- a FASTQ has fewer than 2,000 reads;
+- some read names carry a UMI and others do not;
+- no read name carries a UMI and fewer than 80% of reads start with a common 7-base sequence;
+- the files of one library disagree on the layout.
 
-The above pipeline run specified with a params file in yaml format:
+## Parameters
 
-```bash
-nextflow run SignPostCancerAnalytics/dragenfivebase -profile docker -params-file params.yaml
-```
+The full list, with defaults, is in `nextflow_schema.json`; `--help` prints it. The ones you are most likely to change:
 
-with:
-
-```yaml title="params.yaml"
-input: './samplesheet.csv'
-outdir: './results/'
-<...>
-```
-
-You can also generate such `YAML`/`JSON` files via [nf-core/launch](https://nf-co.re/launch).
-
-### Updating the pipeline
-
-When you run the above command, Nextflow automatically pulls the pipeline code from GitHub and stores it as a cached version. When running the pipeline after this, it will always use the cached version if available - even if the pipeline has been updated since. To make sure that you're running the latest version of the pipeline, make sure that you regularly update the cached version of the pipeline:
-
-```bash
-nextflow pull SignPostCancerAnalytics/dragenfivebase
-```
-
-### Reproducibility
-
-It is a good idea to specify the pipeline version when running the pipeline on your data. This ensures that a specific version of the pipeline code and software are used when you run your pipeline. If you keep using the same tag, you'll be running the same version of the pipeline, even if there have been changes to the code since.
-
-First, go to the [SignPostCancerAnalytics/dragenfivebase releases page](https://github.com/SignPostCancerAnalytics/dragenfivebase/releases) and find the latest pipeline version - numeric only (eg. `1.3.1`). Then specify this when running the pipeline with `-r` (one hyphen) - eg. `-r 1.3.1`. Of course, you can switch to another version by changing the number after the `-r` flag.
-
-This version number will be logged in reports when you run the pipeline, so that you'll know what you used when you look back in the future. For example, at the bottom of the MultiQC reports.
-
-To further assist in reproducibility, you can use share and reuse [parameter files](#running-the-pipeline) to repeat pipeline runs with the same settings without having to write out a command with every single parameter.
-
-> [!TIP]
-> If you wish to share such profile (such as upload as supplementary material for academic publications), make sure to NOT include cluster specific paths to files, nor institutional specific profiles.
-
-## Core Nextflow arguments
-
-> [!NOTE]
-> These options are part of Nextflow and use a _single_ hyphen (pipeline parameters use a double-hyphen)
-
-### `-profile`
-
-Use this parameter to choose a configuration profile. Profiles can give configuration presets for different compute environments.
-
-Several generic profiles are bundled with the pipeline which instruct the pipeline to use software packaged using different methods (Docker, Singularity, Podman, Shifter, Charliecloud, Apptainer, Conda) - see below.
-
-> [!IMPORTANT]
-> We highly recommend the use of Docker or Singularity containers for full pipeline reproducibility, however when this is not possible, Conda is also supported.
-
-Note that multiple profiles can be loaded, for example: `-profile test,docker` - the order of arguments is important!
-They are loaded in sequence, so later profiles can overwrite earlier profiles.
-
-If `-profile` is not specified, the pipeline will run locally and expect all software to be installed and available on the `PATH`. This is _not_ recommended, since it can lead to different results on different machines dependent on the computer environment.
-
-- `test`
-  - A profile with a complete configuration for automated testing
-  - Includes links to test data so needs no other parameters
-- `docker`
-  - A generic configuration profile to be used with [Docker](https://docker.com/)
-- `singularity`
-  - A generic configuration profile to be used with [Singularity](https://sylabs.io/docs/)
-- `podman`
-  - A generic configuration profile to be used with [Podman](https://podman.io/)
-- `shifter`
-  - A generic configuration profile to be used with [Shifter](https://nersc.gitlab.io/development/shifter/how-to-use/)
-- `charliecloud`
-  - A generic configuration profile to be used with [Charliecloud](https://charliecloud.io/)
-- `apptainer`
-  - A generic configuration profile to be used with [Apptainer](https://apptainer.org/)
-- `wave`
-  - A generic configuration profile to enable [Wave](https://seqera.io/wave/) containers. Use together with one of the above (requires Nextflow `24.03.0-edge` or later).
-- `conda`
-  - A generic configuration profile to be used with [Conda](https://conda.io/docs/). Please only use Conda as a last resort i.e. when it's not possible to run the pipeline with Docker, Singularity, Podman, Shifter, Charliecloud, or Apptainer.
-
-### `-resume`
-
-Specify this when restarting a pipeline. Nextflow will use cached results from any pipeline steps where the inputs are the same, continuing from where it got to previously. For input to be considered the same, not only the names must be identical but the files' contents as well. For more info about this parameter, see [this blog post](https://www.nextflow.io/blog/2019/demystifying-nextflow-resume.html).
-
-You can also supply a run name to resume a specific run: `-resume [run-name]`. Use the `nextflow log` command to show previous run names.
-
-### `-c`
-
-Specify the path to a specific config file (this is a core Nextflow command). See the [nf-core website documentation](https://nf-co.re/usage/configuration) for more information.
-
-## Custom configuration
-
-### Resource requests
-
-Whilst the default requirements set within the pipeline will hopefully work for most people and with most input data, you may find that you want to customise the compute resources that the pipeline requests. Each step in the pipeline has a default set of requirements for number of CPUs, memory and time. For most of the pipeline steps, if the job exits with any of the error codes specified [here](https://github.com/nf-core/rnaseq/blob/4c27ef5610c87db00c3c5a3eed10b1d161abf575/conf/base.config#L18) it will automatically be resubmitted with higher resources request (2 x original, then 3 x original). If it still fails after the third attempt then the pipeline execution is stopped.
-
-To change the resource requests, please see the [max resources](https://nf-co.re/docs/running/configuration/nextflow-for-your-system#set-max-resources) and [customise process resources](https://nf-co.re/docs/running/configuration/nextflow-for-your-system#customize-process-resources) section of the nf-core website.
-
-### Custom Containers
-
-In some cases, you may wish to change the container or conda environment used by a pipeline steps for a particular tool. By default, nf-core pipelines use containers and software from the [biocontainers](https://biocontainers.pro/) or [bioconda](https://bioconda.github.io/) projects. However, in some cases the pipeline specified version maybe out of date.
-
-To use a different container from the default container or conda environment specified in a pipeline, please see the [updating tool versions](https://nf-co.re/docs/running/configuration/nextflow-for-your-system#update-tool-versions) section of the nf-core website.
-
-### Custom Tool Arguments
-
-A pipeline might not always support every possible argument or option of a particular tool used in pipeline. Fortunately, nf-core pipelines provide some freedom to users to insert additional parameters that the pipeline does not include by default.
-
-## Running in the background
-
-Nextflow handles job submissions and supervises the running jobs. The Nextflow process must run until the pipeline is finished.
-
-The Nextflow `-bg` flag launches Nextflow in the background, detached from your terminal so that the workflow does not stop if you log out of your session. The logs are saved to a file.
-
-Alternatively, you can use `screen` / `tmux` or similar tool to create a detached session which you can log back into at a later time.
-Some HPC setups also allow you to run nextflow within a cluster job submitted your job scheduler (from where it submits more jobs).
-
-## Nextflow memory requirements
-
-In some cases, the Nextflow Java virtual machines can start to request a large amount of memory.
-We recommend adding the following line to your environment to limit this (typically in `~/.bashrc` or `~./bash_profile`):
-
-```bash
-NXF_OPTS='-Xms1g -Xmx4g'
-```
+| Parameter                                                | Default    | Meaning                                                                                            |
+| -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------- |
+| `--dragen_metering_preview`                              | `false`    | Dry run unless it is `false`; see above.                                                           |
+| `--dragen_max_forks`                                     | 4          | Most DRAGEN tasks running at once.                                                                 |
+| `--methylation_baseq_threshold`                          | 30         | Lowest base quality a cytosine call needs to count in the methylation reports.                     |
+| `--expected_efficiency_min`, `--expected_efficiency_max` | 94.7, 96.4 | Expected range, in percent, of the conversion efficiency; see [output](output.md).                 |
+| `--expected_off_target_min`, `--expected_off_target_max` | 0.4, 0.9   | Expected range, in percent, of the off-target conversion.                                          |
+| `--conversion_min_observations`                          | 100        | Fewest cytosine observations a spike-in needs before its rate is compared with the expected range. |
