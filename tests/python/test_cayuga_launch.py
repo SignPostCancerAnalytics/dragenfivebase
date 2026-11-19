@@ -175,3 +175,58 @@ def test_a_run_that_has_already_exited_is_reported(tmp_path, env, sheet, dead_pi
     assert result.returncode == 1
     assert f"Read {tmp_path / 'L' / 'nextflow.out'}" in result.stderr
     assert "Started" not in result.stdout
+
+
+def resumed_session(tmp_path) -> str:
+    """The session ID the launcher passed with -resume on its last call, or ''."""
+    words = calls(tmp_path)[-1].split()
+    return words[words.index("-resume") + 1] if "-resume" in words else ""
+
+
+def first_session(launch_dir: Path) -> str:
+    return (launch_dir / ".nextflow" / "history").read_text().splitlines()[0].split("\t")[5]
+
+
+def relaunch_after_end(tmp_path, env, dead_pid, first_args, again_args, cwd=None):
+    """Launch, let the run end, launch again; return the first session and the resumed one."""
+    assert launch(tmp_path, env, *first_args).returncode == 0
+    launch_dir = Path(first_args[0]) if Path(first_args[0]).is_absolute() else tmp_path / first_args[0]
+    (launch_dir / ".nextflow.pid").write_text(f"{dead_pid}\n")
+    result = launch(cwd or tmp_path, env, *again_args)
+    assert result.returncode == 0, result.stderr
+    return first_session(launch_dir), resumed_session(tmp_path)
+
+
+def test_a_trailing_slash_on_outdir_is_the_same_run(tmp_path, env, sheet, dead_pid):
+    first, resumed = relaunch_after_end(
+        tmp_path, env, dead_pid, ("L", sheet, "out"), ("L/", sheet, "out/")
+    )
+    assert resumed == first
+
+
+def test_a_dot_slash_samplesheet_is_the_same_run(tmp_path, env, sheet, dead_pid):
+    first, resumed = relaunch_after_end(
+        tmp_path, env, dead_pid, ("L", "sheet.csv", "out"), ("./L", "./sheet.csv", "./out")
+    )
+    assert resumed == first
+
+
+def test_relative_paths_from_another_directory_are_the_same_run(tmp_path, env, sheet, dead_pid):
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    first, resumed = relaunch_after_end(
+        tmp_path, env, dead_pid, ("L", "sheet.csv", "out"), ("../L", "../sheet.csv", "../out"), cwd=elsewhere
+    )
+    assert resumed == first
+
+
+def test_the_refusal_lists_the_launcher_sessions_and_the_cost_of_a_new_directory(tmp_path, env, sheet, dead_pid):
+    assert launch(tmp_path, env, "L", sheet, "out").returncode == 0
+    (tmp_path / "L" / ".nextflow.pid").write_text(f"{dead_pid}\n")
+    other = tmp_path / "other.csv"
+    other.write_text("sample,fastq_1,fastq_2\n")
+    result = launch(tmp_path, env, "L", other, "out")
+    assert result.returncode == 1
+    assert f"samplesheet {sheet}, outdir {tmp_path / 'out'}" in result.stderr
+    assert "a new LAUNCH_DIR has no cache: every library is metered again" in result.stderr
+    assert len(calls(tmp_path)) == 1

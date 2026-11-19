@@ -57,17 +57,17 @@ if ! command -v java >/dev/null 2>&1; then
     fail "java is not on PATH. Run this from a login shell, after 'module load java/jdk22'."
 fi
 
-# Relative paths are taken from where the script was started, not from LAUNCH_DIR
-absolute() {
-    case "$1" in
-        /*) printf '%s\n' "$1" ;;
-        *) printf '%s\n' "$PWD/$1" ;;
-    esac
+# Relative paths are taken from where the script was started, not from LAUNCH_DIR.
+# Paths become absolute and physical, so that out/, ./out and a path given from
+# another directory name the same run as out when compared with the history.
+physical_dir() {
+    mkdir -p "$1"
+    (cd "$1" && pwd -P)
 }
 
-launch_dir=$(absolute "$1")
-samplesheet=$(absolute "$2")
-outdir=$(absolute "$3")
+launch_dir=$(physical_dir "$1")
+samplesheet="$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")"
+outdir=$(physical_dir "$3")
 shift 3
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -76,7 +76,6 @@ repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 export NXF_VER="$NEXTFLOW_VERSION"
 export PATH="$HOME/.local/bin:$PATH"
 
-mkdir -p "$launch_dir"
 cd "$launch_dir"
 
 # A second launch must not take over a live run: its pid file and output are the only
@@ -88,6 +87,25 @@ if [ -f .nextflow.pid ]; then
     fi
 fi
 
+# Explain a launch directory whose history has no session for these inputs, listing
+# the sessions this launcher did start there
+refuse_unknown_session() {
+    local found
+    found=$(awk -F '\t' '$7 ~ /^nextflow -bg run .* -profile cayuga --input .* --outdir / { print $7 }' .nextflow/history \
+        | sed 's/^nextflow -bg run \(.*\) -profile cayuga --input \(.*\) --outdir \([^ ]*\).*$/    samplesheet \2, outdir \3 (repository \1)/' \
+        | sort -u)
+    {
+        echo "ERROR: $launch_dir has Nextflow history but no session started by this launcher for"
+        echo "    samplesheet $samplesheet, outdir $outdir (repository $repo_root)"
+        echo "Resuming any other session would not see earlier results and could meter every library again."
+        echo "Sessions this launcher started in $launch_dir:"
+        echo "${found:-    none}"
+        echo "To continue one of them, pass its samplesheet and outdir. Only start over in another LAUNCH_DIR if you mean to:"
+        echo "a new LAUNCH_DIR has no cache: every library is metered again, including the ones that already finished here."
+    } >&2
+    exit 1
+}
+
 # History lines are tab-separated; field 6 is the session ID and field 7 the command line
 launch_command="nextflow -bg run $repo_root -profile cayuga --input $samplesheet --outdir $outdir"
 if [ -f .nextflow/history ]; then
@@ -97,7 +115,7 @@ if [ -f .nextflow/history ]; then
         END { print session }
     ' .nextflow/history)
     if [ -z "$session_id" ]; then
-        fail "$launch_dir has Nextflow history but no session started by this launcher for this repository, samplesheet and outdir. Resuming any other session would not see earlier results and could meter every library again. Use a new LAUNCH_DIR, or the one used before for these inputs."
+        refuse_unknown_session
     fi
     set -- -resume "$session_id" "$@"
 fi
