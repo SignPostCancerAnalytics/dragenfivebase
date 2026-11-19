@@ -26,7 +26,7 @@
 - Git: work on branch `dev`. Commit messages are `<type>: <description>` with no attribution lines. No em-dashes in prose, in any file.
 - The pipeline reads nothing from `spike/`. Fixtures it needs are copied into `tests/fixtures/`. The template ignores any directory named `data`, which is why they are not in `tests/data/`.
 - No licence file is added; that is a business decision nobody has made.
-- Pipeline name `dragenfivebase`, organisation `SignPostCancerAnalytics`, repository `https://github.com/SignPostCancerAnalytics/dragen-nf`.
+- Pipeline name `dragenfivebase`, organisation `SignPostCancerAnalytics`, repository `https://github.com/SignPostCancerAnalytics/dragenfivebase`. Ashley ruled on 2026-11-19 that the repository name matches the pipeline name, and the repository was renamed from `dragen-nf` that day. The local checkout folder is still called `dragen-nf`; leave it.
 
 ## Review Focus
 
@@ -84,14 +84,14 @@ docs/usage.md, docs/output.md, README.md, CHANGELOG.md
 - Leave untouched: `docs/superpowers/`, `spike/`
 
 **Interfaces:**
-- Produces: a repo in which `nextflow config -profile test .` parses; the workflow is named `DRAGENFIVEBASE` in `workflows/dragenfivebase.nf`; the conda env `dragen-nf-dev`.
+- Produces: a repo in which `nextflow config -profile test .` parses; the workflow is named `DRAGENFIVEBASE` in `workflows/dragenfivebase.nf`; the conda env `dragenfivebase-dev`.
 
 - [ ] **Step 1: Branch.** `git switch -c dev`
 
 - [ ] **Step 2: Write `dev-environment.yml` and create the env**
 
 ```yaml
-name: dragen-nf-dev
+name: dragenfivebase-dev
 channels: [conda-forge, bioconda]
 dependencies:
   - nextflow=26.04
@@ -103,8 +103,8 @@ dependencies:
 
 `multiqc` is there because the MULTIQC module probes its version even in a stub run.
 
-Run: `mamba env create -f dev-environment.yml && conda activate dragen-nf-dev && nextflow -version && nf-core --version && nf-test version`
-Expected: Nextflow 26.04.x, nf-core 4.2.2, nf-test 0.9.5. Every later command runs inside this env (`conda run -n dragen-nf-dev <command>` from a non-interactive shell).
+Run: `mamba env create -f dev-environment.yml && conda activate dragenfivebase-dev && nextflow -version && nf-core --version && nf-test version`
+Expected: Nextflow 26.04.x, nf-core 4.2.2, nf-test 0.9.5. Every later command runs inside this env (`conda run -n dragenfivebase-dev <command>` from a non-interactive shell).
 
 - [ ] **Step 3: Generate the template outside the repo and copy it in**
 
@@ -124,7 +124,7 @@ skip_features: [github, ci, igenomes, fastqc, gitpod, codespaces, email, adaptiv
 
 Run: `mkdir "$TMP/pipeline" && nf-core pipelines create --template-yaml "$TMP/template.yml" --force && rsync -a --exclude .git "$TMP/pipeline/" .`
 
-- [ ] **Step 4: Point the template at the real repository.** In `nextflow.config` set `manifest.homePage = 'https://github.com/SignPostCancerAnalytics/dragen-nf'`, and give the one `contributors` entry `name: 'Ashley Doane'`, `contribution: ['author']`, every other field empty. Fix the same URL in `README.md`, `assets/multiqc_config.yml` and `assets/schema_input.json`.
+- [ ] **Step 4: Fill in the manifest.** In `nextflow.config`, give the one `contributors` entry `name: 'Ashley Doane'`, `contribution: ['author']`, every other field empty. Check that `manifest.homePage` is `https://github.com/SignPostCancerAnalytics/dragenfivebase`, which the template writes because the repository and the pipeline share a name.
 
 - [ ] **Step 5: Verify**
 
@@ -628,9 +628,9 @@ Expected: `nf-core pipelines lint` reports 0 failed; `prek` passes.
 **Interfaces:**
 - Consumes: `scripts/cayuga_launch.sh`, `-profile cayuga`, the baseline table at the top of this plan.
 
-Paths on cayuga: code in `/athena/elementolab/scratch/asd2007/sp/dragen-nf`; `BASE=/athena/elementolab/scratch/asd2007/sp/datasets/testpools/ecms7991/processed`; the 35-library sheet is `$BASE/samplesheet.csv`; launch directories `$BASE/dragenfivebase/{preview,run}`; results in `$BASE/results-dragenfivebase-preview` and `$BASE/results-dragenfivebase`. Each run is started through `ssh cayuga 'bash -l -s'` and waited on with one background poll for `.nextflow.pid` to disappear.
+Paths on cayuga: code in `/athena/elementolab/scratch/asd2007/sp/dragenfivebase`; `BASE=/athena/elementolab/scratch/asd2007/sp/datasets/testpools/ecms7991/processed`; the 35-library sheet is `$BASE/samplesheet.csv`; launch directories `$BASE/dragenfivebase/{preview,run}`; results in `$BASE/results-dragenfivebase-preview` and `$BASE/results-dragenfivebase`. Each run is started through `ssh cayuga 'bash -l -s'` and waited on with one background poll for `.nextflow.pid` to disappear.
 
-- [ ] **Step 1: Copy the code.** `rsync -a --delete --exclude .git --exclude .nf-test --exclude work --exclude results ./ cayuga:/athena/elementolab/scratch/asd2007/sp/dragen-nf/` over the multiplexed connection.
+- [ ] **Step 1: Copy the code.** `rsync -a --delete --exclude .git --exclude .nf-test --exclude work --exclude results ./ cayuga:/athena/elementolab/scratch/asd2007/sp/dragenfivebase/` over the multiplexed connection.
 
 - [ ] **Step 2: Dry run over all 35 libraries (free, gate 3).** Write `$BASE/dragenfivebase/preview.json` holding `{"dragen_metering_preview": true}` and launch with `-params-file` pointing at it, into the preview directories. A params file keeps the value a boolean.
 

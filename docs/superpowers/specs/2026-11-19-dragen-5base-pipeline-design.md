@@ -1,4 +1,4 @@
-# dragen-nf: a DRAGEN 5-base Nextflow pipeline for cayuga (design, 2026-11-19)
+# dragenfivebase: a DRAGEN 5-base Nextflow pipeline for cayuga (design, 2026-11-19)
 
 Status: **approved by Ashley on 2026-11-19**, with two rulings folded in below: the
 base-quality threshold is 30 (4.3, 8.1) and the reference is Illumina's hg38 build (4.7,
@@ -361,14 +361,15 @@ passed first, with no `--validate-pangenome-reference` override.
    run is about 15,100 Gb (50.04B read pairs at 2 x 151), so the rate sets the cost of
    phase 2.
 
-Settled since the first draft: the remote is `SignPostCancerAnalytics/dragen-nf`,
-private, created 2026-11-19; further metered spike runs were authorised by Ashley
+Settled since the first draft: the remote is `SignPostCancerAnalytics/dragenfivebase`,
+private, created 2026-11-19 as `dragen-nf` and renamed the same day so that the
+repository and the pipeline share a name **[RULED by Ashley]**; further metered spike runs were authorised by Ashley
 ("do more billed runs as needed").
 
 ## 9. Left to the builder
 
-- The pipeline name. nf-core names are lowercase letters only; `dragenfivebase` under a
-  `signpost` prefix is a suggestion.
+- The pipeline name: `dragenfivebase`, organisation `SignPostCancerAnalytics`. nf-core
+  names are lowercase letters only, so the repository took the pipeline's name.
 - nf-core template version and which optional template features to keep.
 - The threshold that separates `inline` from "anything else" in 4.3 step 2.
 - File names inside `results/dragen/<sample>/`.
