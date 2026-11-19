@@ -1,0 +1,62 @@
+TRIMMER STATISTICS,,Total input reads,420502
+TRIMMER STATISTICS,,Total input bases,63495802
+TRIMMER STATISTICS,,Total input bases R1,31747901
+TRIMMER STATISTICS,,Total input bases R2,31747901
+TRIMMER STATISTICS,,Average input read length,151
+TRIMMER STATISTICS,,Total trimmed reads,420502,100.00
+TRIMMER STATISTICS,,Total trimmed bases,4163677,6.56
+TRIMMER STATISTICS,,Average bases trimmed per read,9
+TRIMMER STATISTICS,,Average bases trimmed per trimmed read,9
+TRIMMER STATISTICS,,Remaining poly-G K-mers R1 3prime,2,0.00
+TRIMMER STATISTICS,,Remaining poly-G K-mers R2 3prime,0,0.00
+TRIMMER STATISTICS,,Fixed-Length trimmed reads unfiltered R1 5prime,209970,100.00
+TRIMMER STATISTICS,,Fixed-Length trimmed reads unfiltered R1 3prime,0,0.00
+TRIMMER STATISTICS,,Fixed-Length trimmed reads unfiltered R2 5prime,209982,100.00
+TRIMMER STATISTICS,,Fixed-Length trimmed reads unfiltered R2 3prime,0,0.00
+TRIMMER STATISTICS,,Fixed-Length trimmed reads filtered R1 5prime,281,100.00
+TRIMMER STATISTICS,,Fixed-Length trimmed reads filtered R1 3prime,0,0.00
+TRIMMER STATISTICS,,Fixed-Length trimmed reads filtered R2 5prime,269,100.00
+TRIMMER STATISTICS,,Fixed-Length trimmed reads filtered R2 3prime,0,0.00
+TRIMMER STATISTICS,,Fixed-Length trimmed bases unfiltered R1 5prime,1679760,5.30
+TRIMMER STATISTICS,,Fixed-Length trimmed bases unfiltered R1 3prime,0,0.00
+TRIMMER STATISTICS,,Fixed-Length trimmed bases unfiltered R2 5prime,1679856,5.30
+TRIMMER STATISTICS,,Fixed-Length trimmed bases unfiltered R2 3prime,0,0.00
+TRIMMER STATISTICS,,Fixed-Length trimmed bases filtered R1 5prime,2248,5.30
+TRIMMER STATISTICS,,Fixed-Length trimmed bases filtered R1 3prime,0,0.00
+TRIMMER STATISTICS,,Fixed-Length trimmed bases filtered R2 5prime,2152,5.30
+TRIMMER STATISTICS,,Fixed-Length trimmed bases filtered R2 3prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed reads unfiltered R1 5prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed reads unfiltered R1 3prime,160,0.08
+TRIMMER STATISTICS,,Poly-G soft trimmed reads unfiltered R2 5prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed reads unfiltered R2 3prime,217,0.10
+TRIMMER STATISTICS,,Poly-G soft trimmed reads filtered R1 5prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed reads filtered R1 3prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed reads filtered R2 5prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed reads filtered R2 3prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed bases unfiltered R1 5prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed bases unfiltered R1 3prime,4590,0.01
+TRIMMER STATISTICS,,Poly-G soft trimmed bases unfiltered R2 5prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed bases unfiltered R2 3prime,7285,0.02
+TRIMMER STATISTICS,,Poly-G soft trimmed bases filtered R1 5prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed bases filtered R1 3prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed bases filtered R2 5prime,0,0.00
+TRIMMER STATISTICS,,Poly-G soft trimmed bases filtered R2 3prime,0,0.00
+TRIMMER STATISTICS,,Adapter trimmed reads unfiltered R1 5prime,0,0.00
+TRIMMER STATISTICS,,Adapter trimmed reads unfiltered R1 3prime,25291,12.05
+TRIMMER STATISTICS,,Adapter trimmed reads unfiltered R2 5prime,0,0.00
+TRIMMER STATISTICS,,Adapter trimmed reads unfiltered R2 3prime,25244,12.02
+TRIMMER STATISTICS,,Adapter trimmed reads filtered R1 5prime,0,0.00
+TRIMMER STATISTICS,,Adapter trimmed reads filtered R1 3prime,281,100.00
+TRIMMER STATISTICS,,Adapter trimmed reads filtered R2 5prime,0,0.00
+TRIMMER STATISTICS,,Adapter trimmed reads filtered R2 3prime,269,100.00
+TRIMMER STATISTICS,,Adapter trimmed bases unfiltered R1 5prime,0,0.00
+TRIMMER STATISTICS,,Adapter trimmed bases unfiltered R1 3prime,361648,1.14
+TRIMMER STATISTICS,,Adapter trimmed bases unfiltered R2 5prime,0,0.00
+TRIMMER STATISTICS,,Adapter trimmed bases unfiltered R2 3prime,362190,1.14
+TRIMMER STATISTICS,,Adapter trimmed bases filtered R1 5prime,0,0.00
+TRIMMER STATISTICS,,Adapter trimmed bases filtered R1 3prime,38735,91.29
+TRIMMER STATISTICS,,Adapter trimmed bases filtered R2 5prime,0,0.00
+TRIMMER STATISTICS,,Adapter trimmed bases filtered R2 3prime,37088,91.31
+TRIMMER STATISTICS,,Total filtered reads,1100,0.26
+TRIMMER STATISTICS,,Reads filtered for minimum read length R1,562,0.27
+TRIMMER STATISTICS,,Reads filtered for minimum read length R2,538,0.26

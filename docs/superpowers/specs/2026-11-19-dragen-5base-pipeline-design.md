@@ -1,12 +1,15 @@
 # dragen-nf: a DRAGEN 5-base Nextflow pipeline for cayuga (design, 2026-11-19)
 
-Status: **draft, awaiting Ashley's approval.** Nothing is built until it is approved.
-The spike it draws on is throwaway and lives on cayuga under
+Status: **awaiting Ashley's approval.** Nothing is built until it is approved. An
+independent builder check has been run and its questions are folded in below.
+
+The spike this draws on is throwaway. Its scripts and small result files are kept in
+`spike/2026-11-19/`; the full outputs are on cayuga under
 `/athena/elementolab/scratch/asd2007/sp/dragen-spike/`.
 
-Tags used below: **[RULED by Ashley]** is a decision Ashley made in conversation on
-2026-11-19. **[agent's call]** is a choice I made and can be overturned.
-**[measured]** was observed on cayuga during the spike.
+Tags: **[RULED by Ashley]** is a decision Ashley made in conversation on 2026-11-19.
+**[agent's call]** is a choice I made and can be overturned. **[measured]** was observed
+on cayuga during the spike.
 
 ## 0. In one paragraph
 
@@ -15,7 +18,7 @@ A Nextflow pipeline, built from the current nf-core template, that runs Illumina
 FASTQs, runs DRAGEN's 5-base map/align and methylation recipe once per library, and
 writes one table of per-library conversion rates from the lambda and pUC19 spike-ins,
 each with a confidence interval. The structure leaves room for whole-genome depth and
-tumor-normal somatic calling, which are not built in phase 1.
+tumor-normal somatic calling, which are phase 2 and not built now.
 
 ## 1. Why
 
@@ -36,20 +39,25 @@ tumor-normal somatic calling, which are not built in phase 1.
 
 1. Samplesheet in, one DRAGEN 5-base run per library on Slurm, outputs published per
    library.
-2. `conversion_efficiency.tsv`: one row per library with pUC19 CpG conversion
-   (efficiency) and lambda conversion (off-target), raw counts, a Wilson 95% interval
-   on each, and a flag against the Section 10.1 ranges (94.7 to 96.4%, 0.4 to 0.9%).
+2. `conversion_efficiency.tsv`: one row per library, plus one pooled row, with the
+   rates defined in 4.4, raw counts, a Wilson 95% interval on each, and a flag against
+   the Section 10.1 ranges (94.7 to 96.4%, 0.4 to 0.9%).
 3. A MultiQC report carrying DRAGEN's mapping metrics and the conversion table.
 4. The 5-base hash table built once from a FASTA, or supplied prebuilt.
-5. A free dry-run mode that validates every DRAGEN command line without billing.
-6. nf-core lint passing, with the exceptions in 4.7 recorded in `.nf-core.yml`.
+5. A free dry-run mode that validates every DRAGEN command line without metering.
+6. nf-core lint passing, with the exceptions in 4.8 recorded in `.nf-core.yml`.
 
-**Designed for, not built in phase 1** **[RULED by Ashley: these come later]**
+**Phase 2, designed for and not built now** **[RULED by Ashley: these come "down the
+line"]**
 
 - 50x to 150x whole-genome libraries, with resources scaled to input size.
 - Tumor-normal somatic calling from tumor and matched buffy coat.
 - UMI-aware collapsing, once FASTQs arrive with UMIs in the read name.
+- A durable guard against re-running a finished library (4.5).
 - Germline calling, fragmentomics outputs, the Section 7.1a collapse metrics.
+
+Phase 2 is needed when the NovaSeq data lands on 7 December. Phase 1 ships first, on
+its own. **[agent's call]**
 
 **Non-goals.** BCL conversion; RNA; containerising DRAGEN; cloud executors; the M9
 scoring and fragfm analyses downstream.
@@ -57,7 +65,7 @@ scoring and fragfm analyses downstream.
 **Anti-goals (failure even if the pipeline runs)**
 
 - The API key appearing in a command line, a log, a work directory, or git.
-- A crash that silently bills twice. Every real DRAGEN start is metered.
+- A crash that silently meters the same library twice.
 - FASTQs with inline UMIs processed as if they were clean.
 - A result that cannot be traced to its DRAGEN version and exact arguments.
 
@@ -70,12 +78,20 @@ scoring and fragfm analyses downstream.
   path. It is a licensed binary, so it cannot be a container. **[measured]**
 - The key is read from `DRAGEN_API_KEY_FILE`. Authentication succeeded that way, and
   the key never reached a command line or log. **[measured]**
-- Runs are metered per sample in BioInsight Credits (about $1 each). Illumina's price
-  list gives no 5-Base price; `--metering-preview` reports only "metered as a 5-Base
-  product". The price per library is unknown.
-- Building a hash table needs no licence and draws no credits. **[measured]**
+- **5-base usage is metered in bases, not per sample.** Each run writes
+  `Software_run_*_usage.txt` (`5base: 63495802` for a 210k-pair library, equal to its
+  input bases), and `metrics.json` records the same figure with units `bases`.
+  **[measured]** Illumina's price list exempts 5-Base from its per-sample tiers and
+  does not give the rate per gigabase.
+- Building a hash table needs no licence and is not metered. **[measured]**
+- `--metering-preview` validates licence, reference and arguments, then exits without
+  metering. It also accepts options that `--help` does not list. **[measured]**
 - DRAGEN 4.6.2 rejects a linear reference for this recipe unless
   `--validate-pangenome-reference false` is set. **[measured]**
+- **The controls need nothing in the reference.** With
+  `--methylation-conversion illumina`, DRAGEN loads lambda and pUC19 at run time from
+  its own `resources/control_genomes/5b_genome_controls.fa`. The contigs are named
+  `lambda_unmethylated_control` and `puc19_methylated_control`. **[measured]**
 
 **Cayuga**
 
@@ -90,8 +106,6 @@ scoring and fragfm analyses downstream.
 - Nextflow 26.04.1 is installed for the user. The prior methylseq run used
   `executor = 'slurm'`, `queue = 'scu-cpu'`, `queueSize = 300`,
   `submitRateLimit = '30/1min'`.
-- The login node throttles bursts of short SSH connections. This affects driving the
-  cluster remotely, not the pipeline.
 
 **The data**
 
@@ -99,16 +113,18 @@ scoring and fragfm analyses downstream.
   first 7 bases drawn from about 120 sequences in 94 to 97.5% of reads, plus one linker
   base. Adapters are untrimmed. **[measured]**
 - Production FASTQs should arrive with UMIs in the read name if the core applies
-  `OverrideCycles U7N1Y143;I10;I10;U7N1Y143`. That request is drafted, not yet sent.
+  `OverrideCycles U7N1Y143;I10;I10;U7N1Y143`. The request to the core is drafted.
 
 **Spike measurements [measured]**
 
 | Step | Result |
 |---|---|
 | Hash table build, GRCh38 with `methyl_cg` | 10 min, 32 threads, 91 GB peak, 20 GB on disk |
-| One library, 210k read pairs | 47 s wall, 56 GB peak, of which about 25 s is loading the hash table |
-| Control cytosine report | Written per control and context with methylated and unmethylated counts, which is what an interval needs |
-| First estimate, `PM2083_cfP1-cfP2_cfDNA_5-base` | pUC19 CpG 1,187 / 1,239 = 95.8%; lambda 233 / 15,885 = 1.47% (provisional, see 7.1) |
+| One library, 210k read pairs | 62 s wall, 56 GB peak; about 25 s is loading the hash table |
+| Trimming | 100% of reads lose 8 bases at the 5' end; the adapter is trimmed from 12% of R1 |
+| Mapping | 97.7% mapped, 93.6% properly paired, 0.02% duplicates |
+| Sample CpG methylation | 70.7%, inside the 70 to 80% Section 10.3 expects |
+| `methyl_metrics.csv` | Rows `METHYL QC,<control>,<metric>,<count>` give methylated and unmethylated counts per context for each control |
 
 ## 4. The design
 
@@ -132,7 +148,8 @@ are not read in phase 1.
 
 1. **`DRAGEN_BUILDHASHTABLE`** (local module). Runs
    `--build-hash-table true --ht-methylated-cg true` on `--fasta`. Skipped when
-   `--dragen_index` points at a built table. No key is passed to it.
+   `--dragen_index` points at a built table. No key is passed to it. Nothing about the
+   controls goes into the table (section 3).
 2. **`FASTQ_UMI_LAYOUT`** (local module, a short stdlib Python script). Samples the
    start of each FASTQ pair and classifies it:
    - `header`: the read name ends in a `UMI1+UMI2` field.
@@ -143,61 +160,89 @@ are not read in phase 1.
 3. **`DRAGEN_FIVEBASE`** (local module). One DRAGEN start per library.
    - Input reaches DRAGEN as a generated `fastq_list.csv`, so one lane and many lanes
      take the same path. **[agent's call]**
-   - The recipe lives in `conf/modules.config` as `ext.args`: map/align, sort,
-     duplicate marking, `--methylation-conversion illumina`, the cytosine report,
-     `--validate-pangenome-reference false`.
-   - For `inline` libraries the config adds the 8-base 5' trim and adapter trim. The
-     exact arguments are not final (7.1).
+   - The recipe lives in `conf/modules.config` as `ext.args`. The arguments proven in
+     the spike are: `--enable-map-align true`, `--enable-map-align-output true`,
+     `--enable-sort true`, `--enable-duplicate-marking true`,
+     `--methylation-conversion illumina`, `--methylation-generate-cytosine-report true`,
+     `--mbias-report-include-overlaps true`, `--validate-pangenome-reference false`.
+   - `inline` libraries add `--read-trimmers fixed-len,adapter`, `--trim-r1-5prime 8`,
+     `--trim-r2-5prime 8`, and `--trim-adapter-read1` and `--trim-adapter-read2`
+     pointing at a FASTA holding `CTGTCTCTTATACACATCT`, shipped in `assets/`.
+   - **`--Aligner.clip-pe-overhang` is never passed** (7.1).
+   - `header` libraries run the same recipe without the trim arguments and without UMI
+     collapsing. That path stays untested until re-demultiplexed FASTQs exist, and the
+     pipeline says so in its log. **[agent's call]**
    - The script raises the open-file limit, passes `--num-threads ${task.cpus}`, and
      points `--intermediate-results-dir` at node-local `/tmp`, removed on exit.
    - Emits the BAM and index, both cytosine reports, the M-bias reports, every metrics
-     file, the DRAGEN log and replay file, and `versions.yml`.
+     file, the usage file, the DRAGEN log and replay file, and `versions.yml`.
 4. **`CONVERSION_SUMMARY`** (local module, stdlib Python in the style of
-   `pool_readcounts.py`). Reads each library's control cytosine report, sums counts by
-   control and context, and computes the rates and Wilson intervals. A second step
-   concatenates the rows into `conversion_efficiency.tsv` and a MultiQC table.
+   `pool_readcounts.py`). Parses the `METHYL QC` rows of each library's
+   `methyl_metrics.csv` and computes the rates in 4.4. A second step concatenates the
+   rows, adds the pooled row, and writes `conversion_efficiency.tsv` and a MultiQC
+   table.
 5. **`MULTIQC`** (nf-core module).
 
-### 4.4 Billing guardrails **[agent's call]**
+### 4.4 What the table reports **[agent's call]**
+
+| Column | Definition |
+|---|---|
+| `efficiency` | pUC19, CpG context: methylated / (methylated + unmethylated) |
+| `off_target_cpg` | lambda, CpG context, same ratio |
+| `off_target_all` | lambda, CpG, CHG and CHH pooled |
+| counts | numerator and denominator behind each rate |
+| intervals | Wilson 95% on each rate |
+| flags | per rate: `below` or `above` when the whole interval lies outside the Section 10.1 range, otherwise `consistent`; `low_n` when the denominator is under a parameter |
+
+- The flag for off-target conversion uses `off_target_cpg`, because the LoD model's `F`
+  is a per-CpG rate. `off_target_all` is reported beside it.
+- The pooled row sums counts over every library in the samplesheet. It is the row to
+  read for a nano run (7.3).
+- The expected ranges and the `low_n` threshold are parameters.
+
+### 4.5 Metering guardrails **[agent's call]**
 
 - **No automatic retry for DRAGEN processes.** The nf-core default retries exit codes
-  130 to 145, and a DRAGEN abort exits 134, so the default would bill a second run
+  130 to 145, and a DRAGEN abort exits 134, so the default would meter a second run
   unasked. DRAGEN processes get `maxRetries = 0` and `errorStrategy = 'finish'`.
 - **Bounded concurrency.** `maxForks` for DRAGEN processes comes from a parameter,
   default 4.
 - **Dry run.** `--dragen_metering_preview` appends `--metering-preview` to every DRAGEN
-  call and stops the workflow after that step. It validates licence, reference and
-  arguments for free.
-- `-resume` reuses finished DRAGEN tasks, so a relaunch does not bill them again.
+  call and stops the workflow after that step.
+- **Phase 1 relies on `-resume`** to avoid re-running finished libraries. Editing the
+  recipe invalidates that cache and reruns everything, which costs about 1 Gb of usage
+  for all 35 nano libraries. That is acceptable now and is not acceptable at
+  whole-genome scale, so phase 2 adds a guard that refuses to start a library whose
+  published results exist unless forced.
 
-### 4.5 The key and the binary **[agent's call]**
+### 4.6 The key and the binary **[agent's call]**
 
 `--dragen_api_key_file` is a path, exported as `DRAGEN_API_KEY_FILE` for DRAGEN
 processes only. It is passed as a value, never staged as a file. The DRAGEN `bin`
 directory comes from `--dragen_home` and is prepended to `PATH` for those processes.
 Both defaults are set in the `cayuga` profile, not in the pipeline defaults.
 
-### 4.6 Profiles and resources
+### 4.7 Profiles and resources
 
 - `conf/cayuga.config`: Slurm, `scu-cpu`, the queue limits from `wcm.conf`, DRAGEN path
   and key path.
 - DRAGEN processes carry the label `dragen`: 32 CPUs, 256 GB, 2 h for phase 1.
-  **[agent's call]** Whole-genome sizing is set when the first NovaSeq library is
-  measured.
+  **[agent's call]** Whole-genome sizing is a phase 2 item, set when the first NovaSeq
+  library is measured.
 - Reference: the linear iGenomes NCBI GRCh38 FASTA that methylseq used, so the two
   pipelines share coordinates. DRAGEN adds its decoys and alt mask at build time.
-  **[agent's call, see 8.3]**
+  **[agent's call, see 8.2]**
 
-### 4.7 nf-core lint exceptions
+### 4.8 nf-core lint exceptions
 
 No container or conda environment for DRAGEN modules; no AWS test workflows; no
 runnable `test` profile for DRAGEN itself, because it cannot run without a licence.
 
-### 4.8 Outputs
+### 4.9 Outputs
 
 ```
 results/
-  dragen/<sample>/            BAM, cytosine reports, M-bias, metrics, log, replay
+  dragen/<sample>/            BAM, cytosine reports, M-bias, metrics, usage, log, replay
   conversion/conversion_efficiency.tsv
   multiqc/
   pipeline_info/
@@ -205,61 +250,78 @@ results/
 
 ## 5. Testing
 
-1. **Unit tests** for the layout check and the conversion summary. One fixture is the
-   spike's control cytosine report, which must reproduce 1,187 / 1,239 and
-   233 / 15,885. It holds spike-in counts only, no human sequence. **[agent's call]**
+1. **Unit tests** for the layout check and the conversion summary. The fixture is
+   `spike/2026-11-19/run2-no-overhang/*.methyl_metrics.csv`, which must reproduce
+   1,187 / 1,239 for pUC19 CpG, 51 / 4,154 for lambda CpG and 233 / 15,885 for lambda
+   pooled. It holds counts only, no sequence. **[agent's call]**
 2. **Stub run** of the whole workflow with nf-test, locally and in CI. No DRAGEN.
-3. **Dry run** on cayuga over all 35 libraries with `--dragen_metering_preview`. Free.
-4. **One billed library**, then the other 34 on Ashley's word.
+3. **Dry run** on cayuga over all 35 libraries with `--dragen_metering_preview`.
+4. **One real library** on cayuga must reproduce the spike's counts for that library
+   exactly, then the other 34.
 
 ## 6. Acceptance gates for phase 1
 
-1. `nf-core pipelines lint` passes with only the 4.7 exceptions.
+1. `nf-core pipelines lint` passes with only the 4.8 exceptions.
 2. Unit tests and the stub run pass.
 3. The dry run over 35 libraries exits clean on cayuga.
-4. `conversion_efficiency.tsv` has 35 rows, each with counts and intervals.
-5. A search of the work and results directories for the key string finds nothing.
-6. No DRAGEN task was started more than once for any library.
+4. The pipeline's row for `PM2083_cfP1-cfP2_cfDNA_5-base` matches the spike run made
+   with the same arguments.
+5. `conversion_efficiency.tsv` has 35 library rows and the pooled row, each with counts
+   and intervals.
+6. A search of the work and results directories for the key string finds nothing.
+7. The Nextflow trace of the acceptance run shows one attempt per DRAGEN task.
 
-## 7. Open technical risk
+## 7. What the spike settled, and what it left
 
-### 7.1 The spike's billed run crashed, cause unproven
+### 7.1 The crash was the overhang flag **[measured]**
 
-The one real run aborted after mapping with
-`single_pass_cytosine_report.hpp line 64 -- cytosinePos >= readStartPos`, while writing
-the human cytosine report. The control reports had already been written.
+Run 1 aborted while writing the human cytosine report with
+`single_pass_cytosine_report.hpp line 64 -- cytosinePos >= readStartPos`. Run 2 changed
+one thing, removing `--Aligner.clip-pe-overhang 2`, and finished normally. Illumina's
+5-base recipe recommends that flag when reads carry UMIs and collapsing is off, so this
+is worth reporting to Illumina. The replay file is
+`runs/run1-overhang2-FAILED/dragen_replay_1795068075167_658183.json` on cayuga.
 
-- **Leading hypothesis.** `--Aligner.clip-pe-overhang 2` hard-clips the 3' end of
-  reads that run past their mate. On a reverse-strand read that moves the start
-  position to the right, after methylation positions were computed. The assertion fails
-  in exactly that direction. DRAGEN also warned that the flag "overrides value computed
-  by host software".
-- **Against it.** Illumina's own 5-base recipe recommends that flag when reads carry
-  UMIs and collapsing is off. The 4.6.2 release notes list no matching known issue.
-- **Other differences from the recipe:** DRAGEN-side fixed-length and adapter trimming;
-  `--mbias-report-include-overlaps true`; the linear reference.
-- **Test.** One run with only the overhang flag removed. It is billed.
-- **Plan B.** Normalise inline-UMI FASTQs before DRAGEN (move the UMI to the read name,
-  trim adapters), so DRAGEN receives what Illumina documents and runs the plain recipe.
+**Consequence.** On fragments shorter than the read, the mate's 8 UMI and linker bases
+stay on the 3' end after adapter trimming. That is immaterial to the control rates. It
+matters for methylation calls on cfDNA and is a phase 2 item, to be handled by UMI
+collapsing or by `--methylation-reporting-exclude-read-bases`.
 
-The first task of the build plan resolves this before the module's default arguments
-are fixed.
+### 7.2 First conversion numbers, one library **[measured]**
 
-### 7.2 Not yet seen
+`PM2083_cfP1-cfP2_cfDNA_5-base`, run 2 against run 3 (the same run with
+`--methylation-baseq-threshold 30` as the only change):
 
-`*.methyl_metrics.csv` was never written, so its format is unknown. The design does not
-depend on it: the conversion table is computed from the control cytosine report.
+| Rate | No quality threshold | Base quality 30 or more | Section 10.1 |
+|---|---|---|---|
+| pUC19 CpG (efficiency) | 1,187 / 1,239 = 95.8% | 1,138 / 1,186 = 96.0% | 94.7 to 96.4% |
+| lambda CpG (off-target) | 51 / 4,154 = 1.23% | 35 / 3,896 = 0.90% | 0.4 to 0.9% |
+| lambda, all contexts | 233 / 15,885 = 1.47% | 182 / 14,887 = 1.22% | 0.4 to 0.9% |
+
+Sequencing error accounts for part of the apparent off-target rate, not all of it, and
+the rate is lower at CpG than elsewhere. Which threshold the pipeline uses is 8.1.
+
+### 7.3 Per-library precision on the nano runs
+
+This 210k-pair library yields 1,239 pUC19 CpG observations, an interval about 2.3
+points wide, against an expected range 1.7 points wide. The smallest test-pool library
+has a tenth of the reads. Per-library flags on the nano runs will therefore mostly read
+`consistent` with wide intervals; the pooled row is the informative one.
 
 ## 8. Open for Ashley (answers change what gets built)
 
-1. **One more billed run** to test 7.1. Asked 2026-11-19, not yet answered.
-2. **Price.** What the failed run cost, from the Usage Explorer (run UUID
-   `e589e78a-8b42-4392-be77-665e7f9490b8`). It decides whether 35 nano libraries are
-   worth running individually.
-3. **Reference.** Linear GRCh38 from iGenomes, as in 4.6, or Illumina's own hg38 build.
+1. **Base-quality threshold for methylation calls.** DRAGEN's default is none. A
+   threshold of 30 moved lambda CpG from 1.23% to 0.90% (7.2). I recommend making it a
+   parameter with default 30 for the conversion table, because the table is meant to
+   measure chemistry and not sequencing error. It changes every number in the table.
+2. **Reference.** Linear GRCh38 from iGenomes, as in 4.7, or Illumina's own hg38 build.
    The choice fixes coordinates for every downstream comparison.
-4. **Remote.** Sibling repos live under `SignPostCancerAnalytics`. Proposed:
-   `SignPostCancerAnalytics/dragen-nf`, private.
+3. **The 5-Base rate per gigabase.** Not needed for phase 1. The NovaSeq run is about
+   15,100 Gb (50.04B read pairs at 2 x 151), so the rate sets the cost of phase 2.
+
+Settled since the first draft: the remote is `SignPostCancerAnalytics/dragen-nf`,
+private, created 2026-11-19; further metered spike runs were authorised by Ashley
+("do more billed runs as needed").
 
 ## 9. Left to the builder
 
@@ -269,16 +331,20 @@ depend on it: the conversion table is computed from the control cytosine report.
 - The threshold that separates `inline` from "anything else" in 4.3 step 2.
 - File names inside `results/dragen/<sample>/`.
 - How the dry-run mode short-circuits the steps after DRAGEN.
+- How the MultiQC table is wired (custom content or a module config).
 
 ## 10. Calls the agent made
 
 Collected from the tags above, each reversible before the build:
 
-1. Lanes are rows sharing a `sample`; DRAGEN always reads a generated fastq list.
-2. A UMI-layout check gates every library.
-3. DRAGEN processes never retry, and run at most 4 at a time by default.
-4. A free dry-run mode exists as a pipeline parameter.
-5. The key is passed by path through the environment, set in the `cayuga` profile.
-6. Phase-1 resources: 32 CPUs, 256 GB, 2 h per DRAGEN task.
-7. The reference is the linear iGenomes GRCh38 FASTA.
-8. The spike's control report is committed as a test fixture.
+1. Phase 1 ships alone; whole-genome sizing, the re-run guard, collapsing and
+   tumor-normal are phase 2.
+2. Lanes are rows sharing a `sample`; DRAGEN always reads a generated fastq list.
+3. A UMI-layout check gates every library; `header` runs the plain recipe uncollapsed.
+4. The table's three rates, its interval-based flags, and the pooled row (4.4).
+5. DRAGEN processes never retry, and run at most 4 at a time by default.
+6. A free dry-run mode exists as a pipeline parameter.
+7. The key is passed by path through the environment, set in the `cayuga` profile.
+8. Phase-1 resources: 32 CPUs, 256 GB, 2 h per DRAGEN task.
+9. The reference is the linear iGenomes GRCh38 FASTA.
+10. The spike's `methyl_metrics.csv` is the unit-test fixture.

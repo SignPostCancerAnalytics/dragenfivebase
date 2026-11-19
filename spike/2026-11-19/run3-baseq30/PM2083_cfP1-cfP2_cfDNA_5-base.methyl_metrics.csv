@@ -1,0 +1,132 @@
+METHYL CALLING,,Total Pairs,209722,100.00
+METHYL CALLING,,Number of alignments with unique best hit,196486,93.69
+METHYL CALLING,,Mapping efficiency (%),93.69
+METHYL CALLING,,Pairs with no alignments under any condition,5359,2.56
+METHYL CALLING,,Pairs that did not map uniquely,7877,3.76
+METHYL CALLING,,Pairs with unique best alignment from OT strand,98229,46.84
+METHYL CALLING,,Pairs with unique best alignment from CTOT strand,0,0.00
+METHYL CALLING,,Pairs with unique best alignment from CTOB strand,0,0.00
+METHYL CALLING,,Pairs with unique best alignment from OB strand,98257,46.85
+METHYL CALLING,,Total number of C's analyzed,6040536
+METHYL CALLING,,Methylated C's in CpG context,205453,3.40
+METHYL CALLING,,Methylated C's in CHG context,18503,0.31
+METHYL CALLING,,Methylated C's in CHH context,58093,0.96
+METHYL CALLING,,Methylated C's in unknown context,25,0.00
+METHYL CALLING,,Unmethylated C's in CpG context,84515,1.40
+METHYL CALLING,,Unmethylated C's in CHG context,1283755,21.25
+METHYL CALLING,,Unmethylated C's in CHH context,4371678,72.37
+METHYL CALLING,,Unmethylated C's in unknown context,18514,0.31
+METHYL CALLING,,% of C's methylated in CpG context,70.85
+METHYL CALLING,,% of C's methylated in CHG context,1.42
+METHYL CALLING,,% of C's methylated in CHH context,1.31
+METHYL CALLING,,% of C's methylated in unknown context,0.13
+METHYL QC,lambda_unmethylated_control,Total Pairs,356,100.00
+METHYL QC,lambda_unmethylated_control,Number of alignments with unique best hit,351,98.60
+METHYL QC,lambda_unmethylated_control,Mapping efficiency (%),98.60
+METHYL QC,lambda_unmethylated_control,Pairs with no alignments under any condition,5,1.40
+METHYL QC,lambda_unmethylated_control,Pairs that did not map uniquely,0,0.00
+METHYL QC,lambda_unmethylated_control,Pairs with unique best alignment from OT strand,168,47.19
+METHYL QC,lambda_unmethylated_control,Pairs with unique best alignment from CTOT strand,12,3.37
+METHYL QC,lambda_unmethylated_control,Pairs with unique best alignment from CTOB strand,20,5.62
+METHYL QC,lambda_unmethylated_control,Pairs with unique best alignment from OB strand,151,42.42
+METHYL QC,lambda_unmethylated_control,Total number of C's analyzed,14922
+METHYL QC,lambda_unmethylated_control,Methylated C's in CpG context,35,0.23
+METHYL QC,lambda_unmethylated_control,Methylated C's in CHG context,58,0.39
+METHYL QC,lambda_unmethylated_control,Methylated C's in CHH context,89,0.60
+METHYL QC,lambda_unmethylated_control,Methylated C's in unknown context,0,0.00
+METHYL QC,lambda_unmethylated_control,Unmethylated C's in CpG context,3861,25.87
+METHYL QC,lambda_unmethylated_control,Unmethylated C's in CHG context,3990,26.74
+METHYL QC,lambda_unmethylated_control,Unmethylated C's in CHH context,6854,45.93
+METHYL QC,lambda_unmethylated_control,Unmethylated C's in unknown context,35,0.23
+METHYL QC,lambda_unmethylated_control,% of C's methylated in CpG context,0.90
+METHYL QC,lambda_unmethylated_control,% of C's methylated in CHG context,1.43
+METHYL QC,lambda_unmethylated_control,% of C's methylated in CHH context,1.28
+METHYL QC,lambda_unmethylated_control,% of C's methylated in unknown context,0.00
+METHYL QC,puc19_methylated_control,Total Pairs,119,100.00
+METHYL QC,puc19_methylated_control,Number of alignments with unique best hit,113,94.96
+METHYL QC,puc19_methylated_control,Mapping efficiency (%),94.96
+METHYL QC,puc19_methylated_control,Pairs with no alignments under any condition,6,5.04
+METHYL QC,puc19_methylated_control,Pairs that did not map uniquely,0,0.00
+METHYL QC,puc19_methylated_control,Pairs with unique best alignment from OT strand,49,41.18
+METHYL QC,puc19_methylated_control,Pairs with unique best alignment from CTOT strand,0,0.00
+METHYL QC,puc19_methylated_control,Pairs with unique best alignment from CTOB strand,1,0.84
+METHYL QC,puc19_methylated_control,Pairs with unique best alignment from OB strand,63,52.94
+METHYL QC,puc19_methylated_control,Total number of C's analyzed,4804
+METHYL QC,puc19_methylated_control,Methylated C's in CpG context,1138,23.69
+METHYL QC,puc19_methylated_control,Methylated C's in CHG context,11,0.23
+METHYL QC,puc19_methylated_control,Methylated C's in CHH context,29,0.60
+METHYL QC,puc19_methylated_control,Methylated C's in unknown context,1,0.02
+METHYL QC,puc19_methylated_control,Unmethylated C's in CpG context,48,1.00
+METHYL QC,puc19_methylated_control,Unmethylated C's in CHG context,1094,22.77
+METHYL QC,puc19_methylated_control,Unmethylated C's in CHH context,2476,51.54
+METHYL QC,puc19_methylated_control,Unmethylated C's in unknown context,7,0.15
+METHYL QC,puc19_methylated_control,% of C's methylated in CpG context,95.95
+METHYL QC,puc19_methylated_control,% of C's methylated in CHG context,1.00
+METHYL QC,puc19_methylated_control,% of C's methylated in CHH context,1.16
+METHYL QC,puc19_methylated_control,% of C's methylated in unknown context,12.50
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Total Pairs,209722,100.00
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Number of alignments with unique best hit,196486,93.69
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapping efficiency (%),93.69
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with no alignments under any condition,5359,2.56
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Pairs that did not map uniquely,7877,3.76
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from OT strand,98229,46.84
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from CTOT strand,0,0.00
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from CTOB strand,0,0.00
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from OB strand,98257,46.85
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Total number of C's analyzed,6040536
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in CpG context,205453,3.40
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in CHG context,18503,0.31
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in CHH context,58093,0.96
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in unknown context,25,0.00
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in CpG context,84515,1.40
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in CHG context,1283755,21.25
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in CHH context,4371678,72.37
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in unknown context,18514,0.31
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in CpG context,70.85
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in CHG context,1.42
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in CHH context,1.31
+METHYL CALLING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in unknown context,0.13
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Total Pairs,356,100.00
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Number of alignments with unique best hit,351,98.60
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Mapping efficiency (%),98.60
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with no alignments under any condition,5,1.40
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs that did not map uniquely,0,0.00
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from OT strand,168,47.19
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from CTOT strand,12,3.37
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from CTOB strand,20,5.62
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from OB strand,151,42.42
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Total number of C's analyzed,14922
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in CpG context,35,0.23
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in CHG context,58,0.39
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in CHH context,89,0.60
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in unknown context,0,0.00
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in CpG context,3861,25.87
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in CHG context,3990,26.74
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in CHH context,6854,45.93
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in unknown context,35,0.23
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in CpG context,0.90
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in CHG context,1.43
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in CHH context,1.28
+METHYL QC PER RG,lambda_unmethylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in unknown context,0.00
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Total Pairs,119,100.00
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Number of alignments with unique best hit,113,94.96
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Mapping efficiency (%),94.96
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with no alignments under any condition,6,5.04
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs that did not map uniquely,0,0.00
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from OT strand,49,41.18
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from CTOT strand,0,0.00
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from CTOB strand,1,0.84
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Pairs with unique best alignment from OB strand,63,52.94
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Total number of C's analyzed,4804
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in CpG context,1138,23.69
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in CHG context,11,0.23
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in CHH context,29,0.60
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Methylated C's in unknown context,1,0.02
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in CpG context,48,1.00
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in CHG context,1094,22.77
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in CHH context,2476,51.54
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,Unmethylated C's in unknown context,7,0.15
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in CpG context,95.95
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in CHG context,1.00
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in CHH context,1.16
+METHYL QC PER RG,puc19_methylated_control_PM2083_cfP1-cfP2_cfDNA_5-base,% of C's methylated in unknown context,12.50
