@@ -1,0 +1,257 @@
+nextflow_process {
+
+    name "Test Process DRAGEN_FIVEBASE"
+    script "../main.nf"
+    process "DRAGEN_FIVEBASE"
+
+    tag "modules"
+    tag "modules_local"
+    tag "dragen"
+    tag "dragen/fivebase"
+
+    test("inline library is trimmed") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def log = path(process.out.log[0][1]).text
+            [
+                '--read-trimmers fixed-len,adapter',
+                '--trim-r1-5prime 8',
+                '--trim-r2-5prime 8',
+                '--trim-adapter-read1 adapter_5base.fa',
+                '--methylation-conversion illumina',
+                '--methylation-baseq-threshold 30',
+                '--fastq-list-sample-id lib1',
+            ].each { expected -> assert log.contains(expected) }
+            [
+                'clip-pe-overhang',
+                'api-key',
+                'lic-server',
+                'validate-pangenome',
+                '--metering-preview',
+            ].each { banned -> assert !log.contains(banned) }
+            assert process.out.methyl_metrics.size() == 1
+        }
+    }
+
+    test("header library is not trimmed") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'header' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/header_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/header_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def log = path(process.out.log[0][1]).text
+            assert !log.contains('--read-trimmers')
+            assert !log.contains('--trim-')
+        }
+    }
+
+    test("two lanes make two rows") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/header_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/header_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def log = path(process.out.log[0][1]).text
+            assert log.contains('lib1.1,lib1,lib1,1,')
+            assert log.contains('lib1.2,lib1,lib1,2,')
+        }
+    }
+
+    test("a crash is not retried") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'CRASH', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.trace.tasks().size() == 1
+        }
+    }
+
+    test("a real run that leaves no results fails") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'EMPTY', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.errorReport.contains('EMPTY.bam')
+        }
+    }
+
+    test("metering preview keeps only the log") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+                dragen_metering_preview = true
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def log = path(process.out.log[0][1]).text
+            assert log.contains('--metering-preview')
+            assert process.out.methyl_metrics.size() == 0
+            assert process.out.bam.size() == 0
+        }
+    }
+
+    test('the string "false" is not a preview') {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+                dragen_metering_preview = 'false'
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def log = path(process.out.log[0][1]).text
+            assert !log.contains('--metering-preview')
+            assert process.out.methyl_metrics.size() == 1
+        }
+    }
+
+    test("unknown layout stops before DRAGEN") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'other' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.errorReport.contains("unknown umi_layout 'other'")
+        }
+    }
+}

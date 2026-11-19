@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Stand-in for the licensed DRAGEN binary, used only by tests.
+# It records its arguments and the fastq list in dragen_run_fake.log and
+# writes placeholder result files named like a real run's.
+set -euo pipefail
+
+if [ "${1:-}" = "--version" ]; then
+    echo "dragen Version 4.6.2 (software mode)"
+    exit 0
+fi
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+methyl_fixture="$here/../../fixtures/methyl_metrics/lib_baseq30.methyl_metrics.csv"
+
+out_dir=""
+prefix=""
+fastq_list=""
+is_preview=false
+previous=""
+for arg in "$@"; do
+    case "$previous" in
+        --output-directory)   out_dir=$arg ;;
+        --output-file-prefix) prefix=$arg ;;
+        --fastq-list)         fastq_list=$arg ;;
+    esac
+    if [ "$arg" = "--metering-preview" ]; then
+        is_preview=true
+    fi
+    previous=$arg
+done
+
+if [ -z "$out_dir" ] || [ -z "$prefix" ] || [ -z "$fastq_list" ]; then
+    echo "fake dragen: --output-directory, --output-file-prefix and --fastq-list are required" >&2
+    exit 2
+fi
+
+log="$out_dir/dragen_run_fake.log"
+echo "$*" > "$log"
+cat "$fastq_list" >> "$log"
+
+if [ "$is_preview" = true ]; then
+    exit 0
+fi
+if [ "$prefix" = "CRASH" ]; then
+    echo "fake dragen: simulated abort" >&2
+    exit 134
+fi
+if [ "$prefix" = "EMPTY" ]; then
+    exit 0
+fi
+
+for suffix in .bam .bam.bai .CX_report.txt.gz .control.CX_report.txt.gz .M-bias.txt \
+    .mapping_metrics.csv .trimmer_metrics.csv .time_metrics.csv .metrics.json -replay.json; do
+    echo "fake dragen output" > "$out_dir/$prefix$suffix"
+done
+echo "fake dragen output" > "$out_dir/Software_run_fake_usage.txt"
+cp "$methyl_fixture" "$out_dir/$prefix.methyl_metrics.csv"

@@ -70,6 +70,49 @@
                 }
             }
         },
+        "dragen_options": {
+            "title": "DRAGEN options",
+            "type": "object",
+            "fa_icon": "fas fa-dna",
+            "description": "Where DRAGEN and its reference live, and how it is run.",
+            "required": ["dragen_index"],
+            "properties": {
+                "dragen_index": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "DRAGEN reference directory with a methyl_cg hash table at its top level."
+                },
+                "dragen_home": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "DRAGEN installation directory; its bin/ is put first on PATH. Leave unset when dragen is already on PATH."
+                },
+                "dragen_api_key_file": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "Path to the DRAGEN API key file. Only the path is passed, as DRAGEN_API_KEY_FILE; the key is never read by the pipeline."
+                },
+                "dragen_metering_preview": {
+                    "type": "boolean",
+                    "description": "Run DRAGEN with --metering-preview: report the usage a run would meter, without analysing or charging."
+                },
+                "dragen_max_forks": {
+                    "type": "integer",
+                    "default": 4,
+                    "minimum": 1,
+                    "description": "Most DRAGEN tasks allowed to run at once."
+                },
+                "methylation_baseq_threshold": {
+                    "type": "integer",
+                    "default": 30,
+                    "minimum": 0,
+                    "description": "Lowest base quality a cytosine call needs to count in the methylation reports."
+                }
+            }
+        },
         "generic_options": {
             "title": "Generic options",
             "type": "object",
@@ -165,6 +208,9 @@
         },
         {
             "$ref": "#/$defs/conversion_options"
+        },
+        {
+            "$ref": "#/$defs/dragen_options"
         },
         {
             "$ref": "#/$defs/generic_options"
