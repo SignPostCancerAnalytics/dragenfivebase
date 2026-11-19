@@ -423,7 +423,7 @@ Decisions the tests do not fix:
 - For `inline`, `trim_args` is `--read-trimmers fixed-len,adapter --trim-r1-5prime 8 --trim-r2-5prime 8 --trim-adapter-read1 ${adapters} --trim-adapter-read2 ${adapters}`; the 8 is a named value (7 UMI bases and 1 linker). For `header` it is empty. Any other layout calls `error("${meta.id}: unknown umi_layout '${meta.umi_layout}'")` before the script, and so does an odd number of read files.
 - Before DRAGEN: if `ulimit -n` is a number below `task.ext.open_files ?: 72000`, raise it with `ulimit -n`, and let a failure stop the task. `unlimited` is high enough.
 - Version: `eval("dragen --version 2>&1 | sed -n 's/^dragen Version \\([0-9.]*\\).*/\\1/p'")` to the `versions` topic.
-- The stub touches `dragen_run_stub.log`, and unless it is a preview, one file for each other emit.
+- The stub touches `dragen_run_stub.log`, and unless it is a preview, one file for each other emit. The `.gz` files are written as valid gzip (`echo "" | gzip > file`), because nf-test cannot hash an empty one.
 
 - [ ] **Step 1: Write `assets/adapter_5base.fa`**: `>illumina_5base_adapter` then `CTGTCTCTTATACACATCT`.
 
@@ -521,7 +521,7 @@ nf-test launches Nextflow from `.nf-test/tests/<hash>/`, so samplesheet paths mu
 
 | Test | Samplesheet and params | Asserts |
 |---|---|---|
-| two libraries | `lib_a`: inline pair; `lib_b`: two rows, inline pair then header pair | `workflow.success`; 2 `DRAGEN_FIVEBASE` tasks in `workflow.trace.succeeded()`; snapshot of the stable paths, as the template test does, which must include `dragen/lib_a/lib_a.methyl_metrics.csv`, `dragen/lib_b/dragen_run_stub.log`, `conversion/conversion_efficiency.tsv`, `multiqc/multiqc_report.html` and must not include `conversion/conversion_efficiency_mqc.tsv` |
+| two libraries | `lib_a`: inline pair; `lib_b`: two rows, header pair then random pair (every path distinct, or the duplicate check below would stop the run) | `workflow.success`; 2 `DRAGEN_FIVEBASE` tasks in `workflow.trace.succeeded()`; snapshot of the stable paths, as the template test does, which must include `dragen/lib_a/lib_a.methyl_metrics.csv`, `dragen/lib_b/dragen_run_stub.log`, `conversion/conversion_efficiency.tsv`, `multiqc/multiqc_report.html` and must not include `conversion/conversion_efficiency_mqc.tsv` |
 | hash table without methyl_cg | `dragen_index = "$projectDir/tests/fixtures/fastq"` | `workflow.failed`; `workflow.trace.tasks().size() == 0`; stdout, stderr and `errorReport` together mention `methyl_cg` |
 | the same FASTQ listed twice | `lib_a` and `lib_c` both listing the inline pair | `workflow.failed`; `workflow.trace.tasks().size() == 0`; the same combined output names `inline_R1.fastq.gz` |
 | a row without fastq_2 | one row, R1 only | `workflow.failed`; `workflow.trace.tasks().size() == 0` |
