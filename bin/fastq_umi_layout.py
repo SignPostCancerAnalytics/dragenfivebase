@@ -2,7 +2,8 @@
 """Classify a FASTQ library as carrying its UMI in the read name or inline.
 
 Prints "header" when the UMI is in the read name, or "inline" when a 7-base UMI
-opens every read. Anything else, or files that disagree, stops with an error.
+opens every read. Anything else, including a UMI in the read name that still opens
+the reads, or files that disagree, stops with an error.
 """
 
 import argparse
@@ -10,6 +11,7 @@ import gzip
 import itertools
 import re
 import sys
+import zlib
 from collections import Counter
 from pathlib import Path
 from typing import Iterator, Sequence
@@ -26,6 +28,14 @@ LINES_PER_RECORD = 4
 
 class LayoutError(ValueError):
     """The UMI layout of a FASTQ file or library cannot be decided."""
+
+
+def sample_records(path: Path, limit: int) -> list[tuple[str, str]]:
+    """Read the first `limit` records, reporting a file that cannot be read as a LayoutError."""
+    try:
+        return list(read_records(path, limit))
+    except (OSError, EOFError, zlib.error, UnicodeDecodeError) as error:
+        raise LayoutError(f"{path.name}: cannot be read as a gzipped FASTQ: {error}") from None
 
 
 def read_records(path: Path, limit: int) -> Iterator[tuple[str, str]]:
@@ -55,19 +65,25 @@ def classify_fastq(
     sample_reads: int = DEFAULT_SAMPLE_READS,
     min_inline_fraction: float = DEFAULT_MIN_INLINE_FRACTION,
 ) -> str:
-    records = list(read_records(path, sample_reads))
+    records = sample_records(path, sample_reads)
     if len(records) < MIN_SAMPLE_READS:
         raise LayoutError(
             f"{path.name}: only {len(records)} reads, need at least {MIN_SAMPLE_READS}"
         )
     header_hits = sum(has_header_umi(name) for name, _ in records)
-    if header_hits == len(records):
-        return "header"
-    if header_hits:
+    if header_hits and header_hits != len(records):
         raise LayoutError(
             f"{path.name}: {header_hits} of {len(records)} read names carry a UMI, expected all or none"
         )
     fraction = known_umi_fraction([seq for _, seq in records])
+    if header_hits:
+        if fraction >= min_inline_fraction:
+            raise LayoutError(
+                f"{path.name}: every read name carries a UMI, but {fraction:.1%} of reads also start with "
+                f"one of {KNOWN_UMI_COUNT} common {UMI_LENGTH}-mers (inline needs {min_inline_fraction:.1%}), "
+                "so the UMI looks untrimmed"
+            )
+        return "header"
     if fraction >= min_inline_fraction:
         return "inline"
     raise LayoutError(

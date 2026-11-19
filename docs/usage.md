@@ -137,8 +137,10 @@ Before DRAGEN runs, the pipeline reads the first 20,000 reads of every FASTQ of 
 
 The run stops with a message naming the file when:
 
+- a FASTQ cannot be read as a gzipped FASTQ, for example because it is truncated or not gzipped;
 - a FASTQ has fewer than 2,000 reads;
 - some read names carry a UMI and others do not;
+- every read name carries a UMI but at least 80% of reads also start with a common 7-base sequence, which looks like a UMI copied into the read name without being trimmed from the read;
 - no read name carries a UMI and fewer than 80% of reads start with a common 7-base sequence;
 - the files of one library disagree on the layout.
 

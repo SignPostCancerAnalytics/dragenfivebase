@@ -10,7 +10,9 @@ UMI_LENGTH = 7
 KNOWN_UMI_COUNT = 120
 FIXTURE_READS = 2500
 BASES = "ACGT"
-KINDS = ("inline", "header", "random")
+FIXTURE_KINDS = ("inline", "header", "random")
+# UMI in the read name and still inline, as after a demultiplex that copied it without trimming
+KINDS = (*FIXTURE_KINDS, "header_inline")
 INLINE_NAME = "@M:1:FC:1:1101:{i}:{i} 1:N:0:ACGT"
 HEADER_NAME = "@M:1:FC:1:1101:{i}:{i}:AAGGATG+GCGAATG 1:N:0:ACGT"
 
@@ -30,9 +32,9 @@ def known_umis() -> list[str]:
 
 
 def make_record(kind: str, index: int, rng: random.Random, umis: list[str]) -> str:
-    if kind == "inline":
+    if kind in ("inline", "header_inline"):
         sequence = rng.choice(umis) + "T" + random_bases(rng, READ_LENGTH - UMI_LENGTH - 1)
-        name = INLINE_NAME
+        name = HEADER_NAME if kind == "header_inline" else INLINE_NAME
     elif kind == "header":
         sequence = random_bases(rng, READ_LENGTH)
         name = HEADER_NAME
@@ -57,7 +59,7 @@ def write_fixtures(directory: Path) -> list[Path]:
     directory.mkdir(parents=True, exist_ok=True)
     return [
         write_fastq(directory / f"{kind}_R{mate}.fastq.gz", kind, FIXTURE_READS, seed=mate)
-        for kind in KINDS
+        for kind in FIXTURE_KINDS
         for mate in (1, 2)
     ]
 
