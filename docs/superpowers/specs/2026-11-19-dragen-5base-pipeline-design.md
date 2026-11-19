@@ -1,7 +1,9 @@
 # dragen-nf: a DRAGEN 5-base Nextflow pipeline for cayuga (design, 2026-11-19)
 
-Status: **awaiting Ashley's approval.** Nothing is built until it is approved. An
-independent builder check has been run and its questions are folded in below.
+Status: **approved by Ashley on 2026-11-19**, with two rulings folded in below: the
+base-quality threshold is 30 (4.3, 8.1) and the reference is Illumina's hg38 build (4.7,
+8.2). An independent builder check was run before approval. The build plan is
+`docs/superpowers/plans/2026-11-19-dragen-5base-pipeline.md`.
 
 The spike this draws on is throwaway. Its scripts and small result files are kept in
 `spike/2026-11-19/`; the full outputs are on cayuga under
@@ -43,7 +45,9 @@ tumor-normal somatic calling, which are phase 2 and not built now.
    rates defined in 4.4, raw counts, a Wilson 95% interval on each, and a flag against
    the Section 10.1 ranges (94.7 to 96.4%, 0.4 to 0.9%).
 3. A MultiQC report carrying DRAGEN's mapping metrics and the conversion table.
-4. The 5-base hash table built once from a FASTA, or supplied prebuilt.
+4. The 5-base hash table supplied prebuilt (4.7). Building one from a FASTA was in the
+   first draft and is dropped: the approved reference is a pangenome table that only
+   Illumina distributes. **[agent's call, follows from 8.2]**
 5. A free dry-run mode that validates every DRAGEN command line without metering.
 6. nf-core lint passing, with the exceptions in 4.8 recorded in `.nf-core.yml`.
 
@@ -146,10 +150,10 @@ are not read in phase 1.
 
 ### 4.3 Steps
 
-1. **`DRAGEN_BUILDHASHTABLE`** (local module). Runs
-   `--build-hash-table true --ht-methylated-cg true` on `--fasta`. Skipped when
-   `--dragen_index` points at a built table. No key is passed to it. Nothing about the
-   controls goes into the table (section 3).
+1. **The hash table is an input.** `--dragen_index` points at a prebuilt table that
+   holds a `methyl_cg` sub-table, and the run stops at start-up if it does not. Nothing
+   about the controls goes into the table (section 3). The spike's build script stays
+   in `spike/` as a record.
 2. **`FASTQ_UMI_LAYOUT`** (local module, a short stdlib Python script). Samples the
    start of each FASTQ pair and classifies it:
    - `header`: the read name ends in a `UMI1+UMI2` field.
@@ -164,7 +168,11 @@ are not read in phase 1.
      the spike are: `--enable-map-align true`, `--enable-map-align-output true`,
      `--enable-sort true`, `--enable-duplicate-marking true`,
      `--methylation-conversion illumina`, `--methylation-generate-cytosine-report true`,
-     `--mbias-report-include-overlaps true`, `--validate-pangenome-reference false`.
+     `--mbias-report-include-overlaps true`.
+   - `--methylation-baseq-threshold` comes from the parameter
+     `--methylation_baseq_threshold`, default 30. **[RULED by Ashley: 30]**
+   - `--validate-pangenome-reference false` was needed for the spike's linear table and
+     is not passed with the pangenome table (7.4).
    - `inline` libraries add `--read-trimmers fixed-len,adapter`, `--trim-r1-5prime 8`,
      `--trim-r2-5prime 8`, and `--trim-adapter-read1` and `--trim-adapter-read2`
      pointing at a FASTA holding `CTGTCTCTTATACACATCT`, shipped in `assets/`.
@@ -229,9 +237,16 @@ Both defaults are set in the `cayuga` profile, not in the pipeline defaults.
 - DRAGEN processes carry the label `dragen`: 32 CPUs, 256 GB, 2 h for phase 1.
   **[agent's call]** Whole-genome sizing is a phase 2 item, set when the first NovaSeq
   library is measured.
-- Reference: the linear iGenomes NCBI GRCh38 FASTA that methylseq used, so the two
-  pipelines share coordinates. DRAGEN adds its decoys and alt mask at build time.
-  **[agent's call, see 8.2]**
+- Reference: Illumina's hg38 v6 build **[RULED by Ashley]**, as the prebuilt pangenome
+  hash table `hg38-alt_masked.cnv.graph.hla.methyl_cg.rna-12-r6.0-1` (hash table
+  version 12, for DRAGEN 4.5 and 4.6), unpacked on cayuga under
+  `/athena/elementolab/scratch/asd2007/sp/reference/dragen/`.
+  - Illumina publishes two v6 tables for hg38, pangenome and linear, on the same
+    alt-masked hg38 coordinates. The pangenome one is used because DRAGEN asks for it
+    for this recipe. **[agent's call]**
+  - Primary-chromosome coordinates match the GRCh38 that methylseq used.
+  - Whether the phase 2 somatic workflow wants the linear v6 table is a phase 2 check.
+    The index path is a parameter, so that is a download, not a redesign.
 
 ### 4.8 nf-core lint exceptions
 
@@ -250,10 +265,12 @@ results/
 
 ## 5. Testing
 
-1. **Unit tests** for the layout check and the conversion summary. The fixture is
-   `spike/2026-11-19/run2-no-overhang/*.methyl_metrics.csv`, which must reproduce
-   1,187 / 1,239 for pUC19 CpG, 51 / 4,154 for lambda CpG and 233 / 15,885 for lambda
-   pooled. It holds counts only, no sequence. **[agent's call]**
+1. **Unit tests** for the layout check and the conversion summary. The fixtures are the
+   spike's `methyl_metrics.csv` files, which hold counts only, no sequence. They test
+   the parser, so the reference they were made with does not matter. **[agent's call]**
+   - `run2-no-overhang` must reproduce 1,187 / 1,239 for pUC19 CpG, 51 / 4,154 for
+     lambda CpG and 233 / 15,885 for lambda pooled.
+   - `run3-baseq30` must reproduce 1,138 / 1,186, 35 / 3,896 and 182 / 14,887.
 2. **Stub run** of the whole workflow with nf-test, locally and in CI. No DRAGEN.
 3. **Dry run** on cayuga over all 35 libraries with `--dragen_metering_preview`.
 4. **One real library** on cayuga must reproduce the spike's counts for that library
@@ -264,8 +281,8 @@ results/
 1. `nf-core pipelines lint` passes with only the 4.8 exceptions.
 2. Unit tests and the stub run pass.
 3. The dry run over 35 libraries exits clean on cayuga.
-4. The pipeline's row for `PM2083_cfP1-cfP2_cfDNA_5-base` matches the spike run made
-   with the same arguments.
+4. The pipeline's row for `PM2083_cfP1-cfP2_cfDNA_5-base` matches spike run 4, the
+   direct DRAGEN run made with the approved reference and threshold (7.4).
 5. `conversion_efficiency.tsv` has 35 library rows and the pooled row, each with counts
    and intervals.
 6. A search of the work and results directories for the key string finds nothing.
@@ -308,16 +325,41 @@ points wide, against an expected range 1.7 points wide. The smallest test-pool l
 has a tenth of the reads. Per-library flags on the nano runs will therefore mostly read
 `consistent` with wide intervals; the pooled row is the informative one.
 
-## 8. Open for Ashley (answers change what gets built)
+### 7.4 Run 4: the approved reference and threshold **[measured]**
 
-1. **Base-quality threshold for methylation calls.** DRAGEN's default is none. A
-   threshold of 30 moved lambda CpG from 1.23% to 0.90% (7.2). I recommend making it a
-   parameter with default 30 for the conversion table, because the table is meant to
-   measure chemistry and not sequencing error. It changes every number in the table.
-2. **Reference.** Linear GRCh38 from iGenomes, as in 4.7, or Illumina's own hg38 build.
-   The choice fixes coordinates for every downstream comparison.
-3. **The 5-Base rate per gigabase.** Not needed for phase 1. The NovaSeq run is about
-   15,100 Gb (50.04B read pairs at 2 x 151), so the rate sets the cost of phase 2.
+After approval, the same library was run once more against Illumina's hg38 v6 pangenome
+table with `--methylation-baseq-threshold 30` (job 3980184). A free metering preview
+passed first, with no `--validate-pangenome-reference` override.
+
+| | Run 3, linear iGenomes table | Run 4, Illumina hg38 v6 pangenome |
+|---|---|---|
+| pUC19 CpG | 1,138 / 1,186 | 1,138 / 1,186 |
+| lambda CpG | 35 / 3,896 | 35 / 3,896 |
+| lambda, all contexts | 182 / 14,887 | 182 / 14,887 |
+| Sample CpG methylation | 70.85% | 70.84% |
+| Mapped reads | 97.73% | 97.92% |
+| Properly paired | 93.60% | 93.74% |
+| Wall time, peak memory | 67 s, 56 GB | 174 s, 72 GB |
+
+- The control counts do not move with the reference, so the conversion numbers in 7.2
+  stand. Run 4 is the baseline for acceptance gate 4.
+- The pangenome table is 38 GB on disk and takes longer to load, which is most of each
+  nano library's run time. 32 CPUs, 256 GB and 2 h (4.7) still hold.
+- Usage was again 63,495,802 bases. Five real runs have now been made on this library:
+  one crashed, four completed.
+- The table's SHA-256 as downloaded is
+  `4f5d1dbc8c4c934d15ef3d415d545c832d7fd9f3a1fbb7d83e4b14f90becbd93`; the fetch script
+  is `spike/2026-11-19/scripts/fetch_illumina_hg38.sbatch`.
+
+## 8. Ashley's rulings, and what stays open
+
+1. **Base-quality threshold for methylation calls: 30.** **[RULED by Ashley]** DRAGEN's
+   default is none. A threshold of 30 moved lambda CpG from 1.23% to 0.90% (7.2). It is
+   a parameter with default 30.
+2. **Reference: Illumina's hg38 build.** **[RULED by Ashley]** Details in 4.7.
+3. **The 5-Base rate per gigabase.** Still open, and not needed for phase 1. The NovaSeq
+   run is about 15,100 Gb (50.04B read pairs at 2 x 151), so the rate sets the cost of
+   phase 2.
 
 Settled since the first draft: the remote is `SignPostCancerAnalytics/dragen-nf`,
 private, created 2026-11-19; further metered spike runs were authorised by Ashley
@@ -346,5 +388,6 @@ Collected from the tags above, each reversible before the build:
 6. A free dry-run mode exists as a pipeline parameter.
 7. The key is passed by path through the environment, set in the `cayuga` profile.
 8. Phase-1 resources: 32 CPUs, 256 GB, 2 h per DRAGEN task.
-9. The reference is the linear iGenomes GRCh38 FASTA.
-10. The spike's `methyl_metrics.csv` is the unit-test fixture.
+9. Of Illumina's two hg38 v6 tables, the pangenome one is used, and the pipeline no
+   longer builds a table from a FASTA.
+10. The spike's `methyl_metrics.csv` files are the unit-test fixtures.

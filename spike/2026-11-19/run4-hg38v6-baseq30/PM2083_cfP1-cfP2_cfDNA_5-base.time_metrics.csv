@@ -1,0 +1,9 @@
+RUN TIME,,Time loading reference,00:00:00.000,0.00
+RUN TIME,,Time aligning reads,00:01:48.779,108.78
+RUN TIME,,Time duplicate marking,00:00:00.062,0.06
+RUN TIME,,Time sorting and marking duplicates,00:00:00.093,0.09
+RUN TIME,,Time saving map/align output,00:00:22.143,22.14
+RUN TIME,,Time partitioning,00:01:44.735,104.74
+RUN TIME,,Time printing cytosine report,00:00:22.106,22.11
+RUN TIME,,Time printing M-bias report,00:00:00.031,0.03
+RUN TIME,,Total runtime,00:02:54.208,174.21

@@ -19,6 +19,10 @@
 # The test-pool FASTQs were demultiplexed without UMI extraction or adapter
 # trimming, so the base command trims the 8 inline UMI/linker bases from each
 # 5' end and trims the adapter.
+#
+# REF_DIR in the environment picks the hash table; the default is the linear
+# table built in this spike. Runs 1 to 3 used that table and so also passed
+# `--validate-pangenome-reference false`, which is now an extra argument.
 set -euo pipefail
 
 MODE=${1:?usage: spike_run_5base.sbatch preview|run LABEL [extra dragen args]}
@@ -30,7 +34,7 @@ DRAGEN_HOME=/home/fs01/asd2007/software/dragen-softwaremode-4.6.2.el8.x86_64
 SPIKE=/athena/elementolab/scratch/asd2007/sp/dragen-spike
 DATA=/athena/elementolab/scratch/asd2007/sp/datasets/testpools/ecms7991
 SAMPLE=PM2083_cfP1-cfP2_cfDNA_5-base
-REF=$SPIKE/ref/GRCh38_igenomes_5base
+REF=${REF_DIR:-$SPIKE/ref/GRCh38_igenomes_5base}
 OUT=$SPIKE/runs/$LABEL
 ADAPTERS=$SPIKE/scripts/adapter_5base.fa
 INLINE_UMI_BASES=8
@@ -50,7 +54,6 @@ trap 'rm -rf "$scratch"' EXIT
 
 args=(
     --ref-dir "$REF"
-    --validate-pangenome-reference false
     --output-directory "$OUT"
     --output-file-prefix "$SAMPLE"
     --intermediate-results-dir "$scratch"

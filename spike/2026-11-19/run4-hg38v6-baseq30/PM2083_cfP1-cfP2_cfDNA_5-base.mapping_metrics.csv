@@ -1,0 +1,143 @@
+MAPPING/ALIGNING SUMMARY,,Total input reads,419952,100.00
+MAPPING/ALIGNING SUMMARY,,Number of duplicate marked reads,102,0.02
+MAPPING/ALIGNING SUMMARY,,Number of duplicate marked and mate reads removed,NA
+MAPPING/ALIGNING SUMMARY,,Number of unique reads (excl. duplicate marked reads),419850,99.98
+MAPPING/ALIGNING SUMMARY,,Reads with mate sequenced,419952,100.00
+MAPPING/ALIGNING SUMMARY,,Reads without mate sequenced,0,0.00
+MAPPING/ALIGNING SUMMARY,,QC-failed reads,550,0.13
+MAPPING/ALIGNING SUMMARY,,Mapped reads,411214,97.92
+MAPPING/ALIGNING SUMMARY,,Mapped reads R1,206279,98.24
+MAPPING/ALIGNING SUMMARY,,Mapped reads R2,204935,97.60
+MAPPING/ALIGNING SUMMARY,,Mapped reads to pop-alt insertions (PAI),824,0.20
+MAPPING/ALIGNING SUMMARY,,Mapped reads to non-ref decoys (NRD),5352,1.27
+MAPPING/ALIGNING SUMMARY,,Mapped reads to ref-external sequences (PAI or NRD),6176,1.47
+MAPPING/ALIGNING SUMMARY,,Mapped reads (RNA) to rRNA and filtered,NA
+MAPPING/ALIGNING SUMMARY,,Mapped reads (RNA) to chrM and excluded from metrics,NA
+MAPPING/ALIGNING SUMMARY,,Mapped reads including ref-external or filtered or excluded,417390,99.39
+MAPPING/ALIGNING SUMMARY,,Unmapped reads,8738,2.08
+MAPPING/ALIGNING SUMMARY,,Unmapped reads minus ref-external mappings,2562,0.61
+MAPPING/ALIGNING SUMMARY,,Unmapped reads minus filtered mappings,8738,2.08
+MAPPING/ALIGNING SUMMARY,,Unmapped reads minus excluded mappings,8738,2.08
+MAPPING/ALIGNING SUMMARY,,Unmapped reads minus ref-external or filtered or excluded,2562,0.61
+MAPPING/ALIGNING SUMMARY,,Singleton reads (itself mapped; mate unmapped),1606,0.38
+MAPPING/ALIGNING SUMMARY,,Paired reads (itself & mate mapped),409608,97.54
+MAPPING/ALIGNING SUMMARY,,Properly paired reads,393646,93.74
+MAPPING/ALIGNING SUMMARY,,Not properly paired reads (discordant),15962,3.80
+MAPPING/ALIGNING SUMMARY,,Paired reads mapped to different chromosomes,5552,1.36
+MAPPING/ALIGNING SUMMARY,,Paired reads mapped to different chromosomes (MAPQ>=10),5135,1.25
+MAPPING/ALIGNING SUMMARY,,Reads mapping to multiple locations,20195,4.81
+MAPPING/ALIGNING SUMMARY,,Reads with MAPQ [40:inf),380802,90.68
+MAPPING/ALIGNING SUMMARY,,Reads with MAPQ [30:40),1842,0.44
+MAPPING/ALIGNING SUMMARY,,Reads with MAPQ [20:30),2923,0.70
+MAPPING/ALIGNING SUMMARY,,Reads with MAPQ [10:20),2281,0.54
+MAPPING/ALIGNING SUMMARY,,Reads with MAPQ [ 0:10),23366,5.56
+MAPPING/ALIGNING SUMMARY,,Reads with MAPQ NA (Unmapped reads),8738,2.08
+MAPPING/ALIGNING SUMMARY,,Reads with indel R1,5538,2.68
+MAPPING/ALIGNING SUMMARY,,Reads with indel R2,5478,2.67
+MAPPING/ALIGNING SUMMARY,,Reads with splice junction,NA
+MAPPING/ALIGNING SUMMARY,,Total bases,59329298
+MAPPING/ALIGNING SUMMARY,,Total bases R1,29664062
+MAPPING/ALIGNING SUMMARY,,Total bases R2,29665236
+MAPPING/ALIGNING SUMMARY,,Mapped bases,58094892
+MAPPING/ALIGNING SUMMARY,,Mapped bases R1,29143612
+MAPPING/ALIGNING SUMMARY,,Mapped bases R2,28951280
+MAPPING/ALIGNING SUMMARY,,Soft-clipped bases,1020689,1.76
+MAPPING/ALIGNING SUMMARY,,Soft-clipped bases R1,475346,1.63
+MAPPING/ALIGNING SUMMARY,,Soft-clipped bases R2,545343,1.88
+MAPPING/ALIGNING SUMMARY,,Hard-clipped bases,0,0.00
+MAPPING/ALIGNING SUMMARY,,Hard-clipped bases R1,0,0.00
+MAPPING/ALIGNING SUMMARY,,Hard-clipped bases R2,0,0.00
+MAPPING/ALIGNING SUMMARY,,Mismatched bases R1,494712,1.70
+MAPPING/ALIGNING SUMMARY,,Mismatched bases R2,389413,1.35
+MAPPING/ALIGNING SUMMARY,,Mismatched bases R1 (excl. indels),479406,1.64
+MAPPING/ALIGNING SUMMARY,,Mismatched bases R2 (excl. indels),374569,1.29
+MAPPING/ALIGNING SUMMARY,,Q30 bases,56463180,95.17
+MAPPING/ALIGNING SUMMARY,,Q30 bases R1,28493699,96.05
+MAPPING/ALIGNING SUMMARY,,Q30 bases R2,27969481,94.28
+MAPPING/ALIGNING SUMMARY,,Q30 bases (excl. dups & clipped bases),55709804
+MAPPING/ALIGNING SUMMARY,,Total alignments,412325
+MAPPING/ALIGNING SUMMARY,,Secondary alignments,0,0.00
+MAPPING/ALIGNING SUMMARY,,Supplementary (chimeric) alignments,1111,0.27
+MAPPING/ALIGNING SUMMARY,,Estimated read length,141.28
+MAPPING/ALIGNING SUMMARY,,Number of optical duplicates,NA
+MAPPING/ALIGNING SUMMARY,,Total input reads for fractional downsampling,NA
+MAPPING/ALIGNING SUMMARY,,Reads kept by fractional downsampling [% of input reads],NA
+MAPPING/ALIGNING SUMMARY,,Total unphased fragments,NA
+MAPPING/ALIGNING SUMMARY,,Total phased fragments,NA
+MAPPING/ALIGNING SUMMARY,,Total phased fragments >= Q10,NA
+MAPPING/ALIGNING SUMMARY,,Total phased fragments >= Q20,NA
+MAPPING/ALIGNING SUMMARY,,Bases in reference genome,3217346917
+MAPPING/ALIGNING SUMMARY,,Bases in target bed [% of genome],NA
+MAPPING/ALIGNING SUMMARY,,Input bases divided by reference genome size,0.02
+MAPPING/ALIGNING SUMMARY,,Input bases divided by target bed size,NA
+MAPPING/ALIGNING SUMMARY,,Insert length: mean,151.61
+MAPPING/ALIGNING SUMMARY,,Insert length: median,151.00
+MAPPING/ALIGNING SUMMARY,,Insert length: standard deviation,19.27
+MAPPING/ALIGNING SUMMARY,,Provided sex chromosome ploidy,NA
+MAPPING/ALIGNING SUMMARY,,Estimated sample contamination,NA
+MAPPING/ALIGNING SUMMARY,,Estimated sample contamination standard error,NA
+MAPPING/ALIGNING SUMMARY,,DRAGEN mapping rate [mil. reads/second],0.00
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Total reads in RG,419952,100.00
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Number of duplicate marked reads,102,0.02
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Number of duplicate marked and mate reads removed,NA
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Number of unique reads (excl. duplicate marked reads),419850,99.98
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads with mate sequenced,419952,100.00
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads without mate sequenced,0,0.00
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,QC-failed reads,550,0.13
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped reads,411214,97.92
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped reads R1,206279,98.24
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped reads R2,204935,97.60
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped reads to pop-alt insertions (PAI),824,0.20
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped reads to non-ref decoys (NRD),5352,1.27
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped reads to ref-external sequences (PAI or NRD),6176,1.47
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped reads (RNA) to rRNA and filtered,NA
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped reads (RNA) to chrM and excluded from metrics,NA
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped reads including ref-external or filtered or excluded,417390,99.39
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Unmapped reads,8738,2.08
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Unmapped reads minus ref-external mappings,2562,0.61
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Unmapped reads minus filtered mappings,8738,2.08
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Unmapped reads minus excluded mappings,8738,2.08
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Unmapped reads minus ref-external or filtered or excluded,2562,0.61
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Singleton reads (itself mapped; mate unmapped),1606,0.38
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Paired reads (itself & mate mapped),409608,97.54
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Properly paired reads,393646,93.74
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Not properly paired reads (discordant),15962,3.80
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Paired reads mapped to different chromosomes,5552,1.36
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Paired reads mapped to different chromosomes (MAPQ>=10),5135,1.25
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads mapping to multiple locations,20195,4.81
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads with MAPQ [40:inf),380802,90.68
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads with MAPQ [30:40),1842,0.44
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads with MAPQ [20:30),2923,0.70
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads with MAPQ [10:20),2281,0.54
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads with MAPQ [ 0:10),23366,5.56
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads with MAPQ NA (Unmapped reads),8738,2.08
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads with indel R1,5538,2.68
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads with indel R2,5478,2.67
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Reads with splice junction,NA
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Total bases,59329298
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Total bases R1,29664062
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Total bases R2,29665236
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped bases,58094892
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped bases R1,29143612
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mapped bases R2,28951280
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Soft-clipped bases,1020689,1.76
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Soft-clipped bases R1,475346,1.63
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Soft-clipped bases R2,545343,1.88
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Hard-clipped bases,0,0.00
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Hard-clipped bases R1,0,0.00
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Hard-clipped bases R2,0,0.00
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mismatched bases R1,494712,1.70
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mismatched bases R2,389413,1.35
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mismatched bases R1 (excl. indels),479406,1.64
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Mismatched bases R2 (excl. indels),374569,1.29
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Q30 bases,56463180,95.17
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Q30 bases R1,28493699,96.05
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Q30 bases R2,27969481,94.28
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Q30 bases (excl. dups & clipped bases),55709804
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Total alignments,412325
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Secondary alignments,0,0.00
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Supplementary (chimeric) alignments,1111,0.27
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Estimated read length,141.28
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Insert length: mean,151.61
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Insert length: median,151.00
+MAPPING/ALIGNING PER RG,PM2083_cfP1-cfP2_cfDNA_5-base,Insert length: standard deviation,19.27
