@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 # Stand-in for the licensed DRAGEN binary, used only by tests.
 # It records its arguments, the fastq list and the path in DRAGEN_API_KEY_FILE
-# (never the file's contents) in dragen_run_fake.log, and writes placeholder
-# result files named like a real run's.
+# (never the file's contents) in a log named per invocation, dragen_run_fake.log
+# and then dragen_run_fake_2.log and so on, and writes placeholder result files
+# named like a real run's.
+#
+# Prefixes that play the licence server (lines modelled on DRAGEN 4.6.2):
+#   REFUSED_ONCE           refused on the first invocation, licensed on the next
+#   REFUSED                refused on every invocation
+#   REFUSED_AFTER_LICENCE  licensed, then refused: a refusal after the run was licensed
+#   REFUSED_METERED        writes a usage file, then is refused
+# CRASH aborts after the licence check; EMPTY succeeds without writing results.
 set -euo pipefail
 
 if [ "${1:-}" = "--version" ]; then
@@ -35,10 +43,35 @@ if [ -z "$out_dir" ] || [ -z "$prefix" ] || [ -z "$fastq_list" ]; then
     exit 2
 fi
 
-log="$out_dir/dragen_run_fake.log"
+# A marker in the output directory counts the invocations of this task
+invocations="$out_dir/.fake_dragen_invocations"
+echo "invoked" >> "$invocations"
+invocation=$(wc -l < "$invocations" | tr -d ' ')
+if [ "$invocation" -eq 1 ]; then
+    log="$out_dir/dragen_run_fake.log"
+else
+    log="$out_dir/dragen_run_fake_$invocation.log"
+fi
 echo "$*" > "$log"
 cat "$fastq_list" >> "$log"
 echo "DRAGEN_API_KEY_FILE=${DRAGEN_API_KEY_FILE:-<unset>}" >> "$log"
+
+licence_success() {
+    echo "LICENSE_MSG| 5base Software License Authentication Success"
+}
+licence_refusal() {
+    echo "LICENSE_MSG| Authenticated Illumina BioInsight Platform user: fake@example.org"
+    echo "LM server returned HTTP error 403: Forbidden (fake refusal).  The provided credentials cannot be used." >&2
+    echo "FATAL: Caught signal Aborted (6)" >&2
+    exit 134
+}
+case "$prefix" in
+    REFUSED_ONCE) if [ "$invocation" -eq 1 ]; then licence_refusal; fi ;;
+    REFUSED) licence_refusal ;;
+    REFUSED_AFTER_LICENCE) licence_success; licence_refusal ;;
+    REFUSED_METERED) echo "fake dragen output" > "$out_dir/Software_run_fake_usage.txt"; licence_refusal ;;
+esac
+licence_success
 
 if [ "$is_preview" = true ]; then
     exit 0

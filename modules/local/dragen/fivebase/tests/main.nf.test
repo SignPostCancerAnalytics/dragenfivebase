@@ -1,3 +1,24 @@
+// The helpers are closures, not methods: nf-test resolves calls inside its blocks
+// against its own context, which cannot see script methods but does see script locals.
+
+// The first task of the run's trace, as a map of trace column to value; nf-test's own
+// task objects carry only the name
+def firstTask = { String launchDir ->
+    def lines = new File("${launchDir}/meta/trace.csv").readLines()
+    return [lines[0].split('\t').toList(), lines[1].split('\t').toList()].transpose().collectEntries()
+}
+
+// The work directory of a traced task, found from its hash (for example 29/6c4d7c)
+def workDirOf = { String launchDir, Map task ->
+    def (parent, start) = task.hash.tokenize('/')
+    return new File("${launchDir}/work/${parent}").listFiles().find { dir -> dir.name.startsWith(start) }
+}
+
+// The fake DRAGEN adds one line to this marker per invocation
+def invocationsIn = { File dir -> new File(dir, '.fake_dragen_invocations').readLines().size() }
+
+def usageFilesIn = { File dir -> dir.listFiles().count { file -> file.name ==~ /Software_run_.*_usage\.txt/ } }
+
 nextflow_process {
 
     name "Test Process DRAGEN_FIVEBASE"
@@ -141,6 +162,176 @@ nextflow_process {
         then {
             assert process.failed
             assert process.trace.tasks().size() == 1
+            assert invocationsIn(workDirOf(launchDir.toString(), firstTask(launchDir.toString()))) == 1
+        }
+    }
+
+    test("a licence refusal is retried and the next attempt succeeds") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'REFUSED_ONCE', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert process.trace.tasks().size() == 1
+            def work = workDirOf(launchDir.toString(), firstTask(launchDir.toString()))
+            assert invocationsIn(work) == 2
+            assert usageFilesIn(work) == 1
+            assert process.out.usage.size() == 1
+            assert process.out.methyl_metrics.size() == 1
+            // one DRAGEN log per invocation
+            assert process.out.log[0][1].size() == 2
+            def stderr = new File(work, '.command.err').text
+            assert stderr.contains('the licence server refused DRAGEN on attempt 1 of 3')
+            assert !stderr.contains('on attempt 2 of 3')
+        }
+    }
+
+    test("a dry run retries a licence refusal with the preview flag each time") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'REFUSED_ONCE', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = true
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def work = workDirOf(launchDir.toString(), firstTask(launchDir.toString()))
+            assert invocationsIn(work) == 2
+            assert usageFilesIn(work) == 0
+            process.out.log[0][1].each { log -> assert path(log).text.contains('--metering-preview') }
+        }
+    }
+
+    test("a licence refusal on every attempt fails after three") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'REFUSED', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.trace.tasks().size() == 1
+            // DRAGEN's own status, not that of tee or sleep
+            assert firstTask(launchDir.toString()).exit == '134'
+            def work = workDirOf(launchDir.toString(), firstTask(launchDir.toString()))
+            assert invocationsIn(work) == 3
+            assert usageFilesIn(work) == 0
+            def stderr = new File(work, '.command.err').text
+            assert stderr.contains('the licence server refused DRAGEN on attempt 1 of 3')
+            assert stderr.contains('the licence server refused DRAGEN on attempt 2 of 3')
+            assert !stderr.contains('on attempt 3 of 3')
+        }
+    }
+
+    test("a refusal after the licence was granted is not retried") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'REFUSED_AFTER_LICENCE', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert firstTask(launchDir.toString()).exit == '134'
+            def work = workDirOf(launchDir.toString(), firstTask(launchDir.toString()))
+            assert invocationsIn(work) == 1
+            assert !new File(work, '.command.err').text.contains('the licence server refused DRAGEN')
+        }
+    }
+
+    test("a refusal after a usage file was written is not retried") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'REFUSED_METERED', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert firstTask(launchDir.toString()).exit == '134'
+            def work = workDirOf(launchDir.toString(), firstTask(launchDir.toString()))
+            assert invocationsIn(work) == 1
+            assert usageFilesIn(work) == 1
+            assert !new File(work, '.command.err').text.contains('the licence server refused DRAGEN')
         }
     }
 

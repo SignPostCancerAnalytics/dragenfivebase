@@ -28,6 +28,10 @@ process DRAGEN_FIVEBASE {
     def is_preview = previewRequested(meta, args, metering_preview)
     def preview_args = is_preview ? '--metering-preview' : ''
     def open_files = task.ext.open_files ?: 72000
+    // A licence-server refusal before the run is licensed is retried inside the task;
+    // Nextflow itself never retries a DRAGEN task
+    def licence_attempts = task.ext.licence_attempts ?: 3
+    def licence_retry_wait = task.ext.licence_retry_wait != null ? task.ext.licence_retry_wait : 60
     def inline_umi_trim_bases = 8   // 7 UMI bases and 1 linker base
     def trim_args = ''
     if (meta.umi_layout == 'inline') {
@@ -70,17 +74,46 @@ process DRAGEN_FIVEBASE {
 
     printf '%s\\n' ${fastq_list_args} > fastq_list.csv
 
-    dragen \\
-        --ref-dir ${index} \\
-        --output-directory . \\
-        --output-file-prefix ${prefix} \\
-        --intermediate-results-dir "\$scratch" \\
-        --num-threads ${task.cpus} \\
-        --fastq-list fastq_list.csv \\
-        --fastq-list-sample-id ${meta.id} \\
-        ${trim_args} \\
-        ${args} \\
-        ${preview_args}
+    # Retry only a refusal that came before the run was licensed and left no usage
+    # record. Any doubt (no output file, a success line, a usage file) means no retry.
+    licence_refused_unmetered() {
+        grep -q 'LM server returned HTTP error' "\$1" || return 1
+        if grep -q 'License Authentication Success' "\$1"; then return 1; fi
+        for usage in Software_run_*_usage.txt; do
+            if [ -e "\$usage" ]; then return 1; fi
+        done
+        return 0
+    }
+
+    attempt=1
+    while true; do
+        # Read DRAGEN's own status: under -e a failed pipeline would end the script
+        # first, and under pipefail the pipeline's status could be tee's
+        set +e
+        dragen \\
+            --ref-dir ${index} \\
+            --output-directory . \\
+            --output-file-prefix ${prefix} \\
+            --intermediate-results-dir "\$scratch" \\
+            --num-threads ${task.cpus} \\
+            --fastq-list fastq_list.csv \\
+            --fastq-list-sample-id ${meta.id} \\
+            ${trim_args} \\
+            ${args} \\
+            ${preview_args} \\
+            2>&1 | tee "dragen_attempt_\${attempt}.out"
+        status=\${PIPESTATUS[0]}
+        set -e
+        if [ "\$status" -eq 0 ]; then
+            break
+        fi
+        if [ "\$attempt" -ge ${licence_attempts} ] || ! licence_refused_unmetered "dragen_attempt_\${attempt}.out"; then
+            exit "\$status"
+        fi
+        echo "WARNING: the licence server refused DRAGEN on attempt \$attempt of ${licence_attempts} before the run was licensed, and nothing was metered; trying again in ${licence_retry_wait} s" >&2
+        sleep ${licence_retry_wait}
+        attempt=\$((attempt + 1))
+    done
     ${check_results}
     """
 
