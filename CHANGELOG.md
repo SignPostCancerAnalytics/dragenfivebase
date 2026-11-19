@@ -11,6 +11,8 @@ Accepted on cayuga on 2026-11-19 with the 35 libraries of the ecms7991 test pool
 
 The MultiQC report and `pipeline_info/dragenfivebase_software_mqc_versions.yml` of that accepted run list no tool versions, DRAGEN's included: a resume after a failed run reused the failed run's versions file, which held only the Nextflow and pipeline versions. The versions file is no longer cached, so later runs list every tool. The accepted report was not regenerated, because that would meter all 35 libraries again; each library's `dragen/<sample>/dragen_run_*.log` records the DRAGEN command line it ran with.
 
+The code as fixed after review was verified on cayuga on 2026-11-19 with a dry run of the 35 libraries and one metered library, B1, which reproduced its accepted counts exactly. That library added 6,625,880 bases of 5-Base usage, for 829,704,834 bases in total.
+
 ### `Added`
 
 - `FASTQ_UMI_LAYOUT`: decides from the start of each FASTQ whether a library carries its UMIs inline or in the read names, and stops the run when it cannot tell.
