@@ -1,0 +1,76 @@
+nextflow_process {
+
+    name "Test Process FASTQ_UMI_LAYOUT"
+    script "../main.nf"
+    process "FASTQ_UMI_LAYOUT"
+
+    tag "modules"
+    tag "modules_local"
+    tag "fastq_umi_layout"
+
+    test("inline pair") {
+
+        when {
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert process.out.layout[0][1] == 'inline'
+        }
+    }
+
+    test("header pair") {
+
+        when {
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/header_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/header_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert process.out.layout[0][1] == 'header'
+        }
+    }
+
+    test("random pair") {
+
+        when {
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/random_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/random_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.errorReport.contains('random_R1.fastq.gz')
+        }
+    }
+}
