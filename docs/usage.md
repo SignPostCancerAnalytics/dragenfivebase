@@ -106,13 +106,13 @@ LIB_A,/path/to/LIB_A_S1_L002_R1_001.fastq.gz,/path/to/LIB_A_S1_L002_R2_001.fastq
 LIB_B,/path/to/LIB_B_S2_L001_R1_001.fastq.gz,/path/to/LIB_B_S2_L001_R2_001.fastq.gz
 ```
 
-| Column    | Description                                                                                                      |
-| --------- | ---------------------------------------------------------------------------------------------------------------- |
-| `sample`  | Library name. It becomes a file prefix, so it may hold only letters, digits, `.`, `_` and `-`.                   |
-| `fastq_1` | Path to the gzipped read 1 FASTQ (`.fastq.gz` or `.fq.gz`), with no spaces. The file must exist.                 |
-| `fastq_2` | Path to the gzipped read 2 FASTQ, with the same rules. Both reads are required; single-end data is not accepted. |
+| Column    | Description                                                                                                                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sample`  | Library name. It becomes a file prefix, so it may hold only letters, digits, `.`, `_` and `-`, and may not start with `.` or `-`. `pooled` is reserved for the pooled row of the conversion table. |
+| `fastq_1` | Path to the gzipped read 1 FASTQ (`.fastq.gz` or `.fq.gz`), with no spaces. The file must exist.                                                                                                   |
+| `fastq_2` | Path to the gzipped read 2 FASTQ, with the same rules. Both reads are required; single-end data is not accepted.                                                                                   |
 
-Rows that share a `sample` are lanes of one library. They go to one DRAGEN run, as lanes 1, 2 and so on in samplesheet order, and give one set of results. Other columns, such as an empty `genome` column, are ignored. Each FASTQ may appear only once in the whole samplesheet, because a file listed under two libraries would be metered twice; the run stops at start-up if one repeats.
+Rows that share a `sample` are lanes of one library. They go to one DRAGEN run, as lanes 1, 2 and so on in samplesheet order, and give one set of results. Other columns, such as an empty `genome` column, are ignored. Each FASTQ may appear only once in the whole samplesheet, because a file listed under two libraries would be metered twice; the run stops at start-up if one repeats, and a symlink to a listed file counts as that file.
 
 ## Reference
 

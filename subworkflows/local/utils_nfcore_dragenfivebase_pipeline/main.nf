@@ -88,6 +88,7 @@ workflow PIPELINE_INITIALISATION {
     assertFivebaseIndex(dragen_index)
     def samplesheet_rows = samplesheetToList(input, "${projectDir}/assets/schema_input.json")
     assertUniqueFastqs(samplesheet_rows)
+    assertNoReservedSampleName(samplesheet_rows)
 
     //
     // One item per sample: rows sharing a sample are lanes, kept in samplesheet order
@@ -137,13 +138,23 @@ workflow PIPELINE_COMPLETION {
 */
 
 //
-// Stop when any FASTQ appears more than once in the samplesheet, in any row or column
+// Stop when any FASTQ appears more than once in the samplesheet, in any row or column.
+// Real paths are compared, so a symlink to a listed file counts as that file.
 //
 def assertUniqueFastqs(List rows) {
-    def fastq_paths = rows.collectMany { row -> row[1..-1].findAll { fastq -> fastq }.collect { fastq -> fastq.toString() } }
+    def fastq_paths = rows.collectMany { row -> row[1..-1].findAll { fastq -> fastq }.collect { fastq -> fastq.toRealPath().toString() } }
     def repeated = fastq_paths.countBy { fastq -> fastq }.findAll { _fastq, count -> count > 1 }.keySet()
     if (repeated) {
         error("Each FASTQ may be listed only once, but these appear more than once in the samplesheet: ${repeated.join(', ')}")
+    }
+}
+
+//
+// Stop on a sample named like the pooled row of the conversion table
+//
+def assertNoReservedSampleName(List rows) {
+    if (rows.any { row -> row[0].id == 'pooled' }) {
+        error("The sample name 'pooled' is reserved for the pooled row of the conversion table; rename that library in the samplesheet.")
     }
 }
 

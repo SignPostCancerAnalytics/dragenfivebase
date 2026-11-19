@@ -126,8 +126,82 @@ nextflow_pipeline {
         }
 
         then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
             assert workflow.failed
             assert workflow.trace.tasks().size() == 0
+            assert output.contains('Entry 1: Missing required field(s): fastq_2')
+        }
+    }
+
+    test("a symlink to a FASTQ already listed") {
+
+        options "-stub"
+
+        when {
+            def link = new File("$launchDir/input/link_R1.fastq.gz")
+            link.parentFile.mkdirs()
+            java.nio.file.Files.createSymbolicLink(link.toPath(), new File(fastq("$projectDir", 'inline_R1')).toPath())
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    ['lib_a', fastq("$projectDir", 'inline_R1'), fastq("$projectDir", 'inline_R2')],
+                    ['lib_c', link.path, fastq("$projectDir", 'header_R2')],
+                ])
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output =~ /appear more than once in the samplesheet: \S*inline_R1\.fastq\.gz/
+        }
+    }
+
+    test("sample names starting with '-' or '.'") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    ['-lib_a', fastq("$projectDir", 'inline_R1'), fastq("$projectDir", 'inline_R2')],
+                    ['.lib_b', fastq("$projectDir", 'header_R1'), fastq("$projectDir", 'header_R2')],
+                ])
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output =~ /Entry 1: Error for field 'sample' \(-lib_a\): .*\(Sample name must not start with '-' or '\.'/
+            assert output =~ /Entry 2: Error for field 'sample' \(\.lib_b\): .*\(Sample name must not start with '-' or '\.'/
+        }
+    }
+
+    test("a sample named pooled") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    ['pooled', fastq("$projectDir", 'inline_R1'), fastq("$projectDir", 'inline_R2')],
+                ])
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains("The sample name 'pooled' is reserved for the pooled row of the conversion table")
         }
     }
 
