@@ -43,9 +43,20 @@ Each finished library writes its metered usage to `dragen/<sample>/Software_run_
 
 A failed DRAGEN task is not retried. Retrying would start a second metered run, so the DRAGEN tasks have `maxRetries = 0` and `errorStrategy = 'finish'`: after a failure no new tasks start, the running ones finish, and the run ends as failed.
 
-To continue, fix the cause and run the same launcher command again, with the same `LAUNCH_DIR`. The launcher always passes `-resume`, and Nextflow keeps its cache in the launch directory, so libraries that already finished are taken from the cache and are not metered again. Only the failed library and the ones that never started run again.
+To continue, run the same launcher command again, with the same `LAUNCH_DIR`. The launcher looks in `LAUNCH_DIR/.nextflow/history` for the session it started there for the same repository, samplesheet and outdir, and resumes that session with `-resume <session-id>`. Libraries that already finished are taken from that session's cache and are not metered again; only the failed library and the ones that never started run again. If the launch directory has history but no such session, the launcher stops instead of starting over.
 
-Changing the DRAGEN recipe (the arguments in `conf/modules.config`, `--methylation_baseq_threshold` or the DRAGEN module) or the reference invalidates the cache, so every library runs again and is metered again. For the 35-library test pool that is about 1 Gb of usage. Changing a library's FASTQs reruns that library.
+`LAUNCH_DIR` is for the launcher only. Nextflow's own `-resume` without a session ID resumes whatever ran last in the directory, so a `--help` or a dry run started there by hand would make it miss the cache; the launcher never uses it, and refuses a `-resume` among its extra arguments.
+
+The cache is lost, and every library runs again and is metered again, when:
+
+- the run starts in a new `LAUNCH_DIR`;
+- the checkout is moved or cloned again, even with no change to its files;
+- the DRAGEN recipe changes (the arguments in `conf/modules.config`, `--methylation_baseq_threshold` or the DRAGEN module), or the reference;
+- the CPUs a DRAGEN task gets change, because DRAGEN's `--num-threads` is the task's CPU count.
+
+Changing a library's FASTQs, their lane order or its sample name reruns that library.
+
+Before you relaunch after a failure, look in the work directory of each failed DRAGEN task; `nextflow.out` and `.nextflow.log` give its path. A `Software_run_*_usage.txt` there means DRAGEN finished that library and it was metered.
 
 At most four DRAGEN tasks run at once. Change this with `--dragen_max_forks`.
 
@@ -55,10 +66,12 @@ At most four DRAGEN tasks run at once. Change this with `--dragen_max_forks`.
 scripts/cayuga_launch.sh LAUNCH_DIR SAMPLESHEET OUTDIR [nextflow args...]
 ```
 
-- `LAUNCH_DIR` is created if needed. Nextflow runs there and keeps its `work/` directory, its cache and its logs there. `nextflow.out` holds Nextflow's own output, and `.nextflow.log` holds its full log.
-- `SAMPLESHEET` and `OUTDIR` become `--input` and `--outdir`. Relative paths are taken from the directory you start the launcher in.
-- Any further arguments go to `nextflow run` unchanged.
-- It runs `nextflow -bg run <repository> -profile cayuga -resume`. The repository is the checkout that holds the script.
+- `LAUNCH_DIR` is created if needed. Nextflow runs there and keeps its `work/` directory, its cache and its logs there. `nextflow.out` holds Nextflow's own output, and `.nextflow.log` holds its full log. The output of earlier launches is kept as `nextflow.out.1`, `nextflow.out.2` and so on, oldest first.
+- `SAMPLESHEET` and `OUTDIR` become `--input` and `--outdir`. Relative paths are taken from the directory you start the launcher in. `SAMPLESHEET` must be an existing file, and none of the three may start with `-`, so a forgotten `OUTDIR` stops the launcher instead of turning `--dragen_metering_preview` into the output directory.
+- Any further arguments go to `nextflow run` unchanged, except `-resume`, which the launcher sets itself.
+- It runs `nextflow -bg run <repository> -profile cayuga`, with `-resume <session-id>` on a relaunch as described above. The repository is the checkout that holds the script.
+- It refuses to start while `LAUNCH_DIR/.nextflow.pid` names a running process. That check sees only processes on the machine it runs on, so launch again from the login node you launched from.
+- It waits 15 seconds after the start and reports an error, pointing at `nextflow.out`, if Nextflow has already exited.
 
 Start it from a login shell. A login shell on cayuga has already run `module load java/jdk22`, which is where Java comes from; the launcher stops with a message if `java` is not on `PATH`. The launcher uses the Nextflow at `~/.local/bin/nextflow` and sets `NXF_VER=26.04.1`, because the shell's own `NXF_VER=25.10.2` is older than this pipeline accepts.
 
