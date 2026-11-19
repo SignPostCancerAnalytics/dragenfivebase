@@ -30,7 +30,10 @@ process DRAGEN_FIVEBASE {
     def open_files = task.ext.open_files ?: 72000
     // A licence-server refusal before the run is licensed is retried inside the task;
     // Nextflow itself never retries a DRAGEN task
-    def licence_attempts = task.ext.licence_attempts ?: 3
+    def licence_attempts = task.ext.licence_attempts != null ? task.ext.licence_attempts : 3
+    if (!((licence_attempts instanceof Integer || licence_attempts instanceof Long) && licence_attempts >= 1)) {
+        error("${meta.id}: ext.licence_attempts must be an integer of 1 or more, got '${licence_attempts}'")
+    }
     def licence_retry_wait = task.ext.licence_retry_wait != null ? task.ext.licence_retry_wait : 60
     def inline_umi_trim_bases = 8   // 7 UMI bases and 1 linker base
     def trim_args = ''
@@ -91,6 +94,7 @@ process DRAGEN_FIVEBASE {
         # first, and under pipefail the pipeline's status could be tee's
         set +e
         dragen \\
+            ${preview_args} \\
             --ref-dir ${index} \\
             --output-directory . \\
             --output-file-prefix ${prefix} \\
@@ -100,7 +104,6 @@ process DRAGEN_FIVEBASE {
             --fastq-list-sample-id ${meta.id} \\
             ${trim_args} \\
             ${args} \\
-            ${preview_args} \\
             2>&1 | tee "dragen_attempt_\${attempt}.out"
         status=\${PIPESTATUS[0]}
         set -e
@@ -142,6 +145,7 @@ process DRAGEN_FIVEBASE {
 // --metering-preview itself is refused, so replacing ext.args can never drop or fake it.
 //
 def previewRequested(meta, String args, metering_preview) {
+    assertOptionsOnly(meta, args)
     if (!(metering_preview instanceof Boolean)) {
         error("${meta.id}: metering_preview must be true or false, got '${metering_preview}'")
     }
@@ -149,4 +153,25 @@ def previewRequested(meta, String args, metering_preview) {
         error("${meta.id}: ext.args must not contain --metering-preview; the dry run is set by --dragen_metering_preview")
     }
     return metering_preview
+}
+
+//
+// ext.args is a list of DRAGEN options, not shell: a newline, ';' or similar would end
+// the dragen command early, or run something else, before the options that follow it
+//
+def assertOptionsOnly(meta, String args) {
+    def shell_syntax = [
+        'a newline'          : '\n',
+        'a carriage return'  : '\r',
+        "'#'"                : '#',
+        "';'"                : ';',
+        "'|'"                : '|',
+        "'&'"                : '&',
+        'a backtick'         : '`',
+        "'\$('"              : '$(',
+    ]
+    def found = shell_syntax.find { _name, text -> args.contains(text) }
+    if (found) {
+        error("${meta.id}: ext.args must be DRAGEN options only, but it contains ${found.key}")
+    }
 }

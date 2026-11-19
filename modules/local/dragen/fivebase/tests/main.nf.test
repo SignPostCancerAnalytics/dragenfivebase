@@ -389,6 +389,8 @@ nextflow_process {
             assert process.success
             def log = path(process.out.log[0][1]).text
             assert log.contains('--metering-preview')
+            // the flag is DRAGEN's first argument, so nothing in ext.args comes before it
+            assert log.readLines()[0].startsWith('--metering-preview ')
             assert process.out.methyl_metrics.size() == 0
             assert process.out.bam.size() == 0
         }
@@ -457,6 +459,101 @@ nextflow_process {
             assert process.failed
             // Only the resolved message names the sample; the echoed source holds the placeholder
             assert process.errorReport.contains("lib1: ext.args must not contain --metering-preview")
+            assert process.trace.tasks().size() == 0
+        }
+    }
+
+    test("a multi-line ext.args is refused before DRAGEN") {
+
+        config "./ext_args_multiline.config"
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = true
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            // Only the resolved message names the sample; the echoed source holds the placeholder
+            assert process.errorReport.contains('lib1: ext.args must be DRAGEN options only, but it contains a newline')
+            // refused when the task is built, so no task ran: no DRAGEN log, no usage file
+            assert process.trace.tasks().size() == 0
+        }
+    }
+
+    test("an ext.args with shell syntax is refused before DRAGEN") {
+
+        config "./ext_args_shell.config"
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = true
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.errorReport.contains("lib1: ext.args must be DRAGEN options only, but it contains ';'")
+            assert process.trace.tasks().size() == 0
+        }
+    }
+
+    test("zero licence attempts is refused") {
+
+        config "./licence_attempts_zero.config"
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.errorReport.contains("lib1: ext.licence_attempts must be an integer of 1 or more, got '0'")
             assert process.trace.tasks().size() == 0
         }
     }
