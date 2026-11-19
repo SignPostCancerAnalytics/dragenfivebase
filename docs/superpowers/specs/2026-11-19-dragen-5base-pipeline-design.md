@@ -1,6 +1,6 @@
 # dragenfivebase: a DRAGEN 5-base Nextflow pipeline for cayuga (design, 2026-11-19)
 
-Status: **approved by Ashley on 2026-11-19**, with two rulings folded in below: the
+Status: **built, accepted on cayuga and reviewed on 2026-11-19** (7.5, 4.5a). Approved by Ashley on 2026-11-19, with two rulings folded in below: the
 base-quality threshold is 30 (4.3, 8.1) and the reference is Illumina's hg38 build (4.7,
 8.2). An independent builder check was run before approval. The build plan is
 `docs/superpowers/plans/2026-11-19-dragen-5base-pipeline.md`.
@@ -223,6 +223,28 @@ are not read in phase 1.
   whole-genome scale, so phase 2 adds a guard that refuses to start a library whose
   published results exist unless forced.
 
+### 4.5a Amendments after the build and its review (2026-11-19)
+
+- **A licence refusal is retried inside the task.** **[RULED by Ashley: "DRAGEN tasks
+  not retrying seems not ideal, if a retry would fix a failed job"]** Nextflow still
+  never retries a DRAGEN task. Inside the task script, DRAGEN is called again, up to
+  three times a minute apart, only when all three hold: its output has the
+  licence-server refusal line, it has no licence success line, and no usage file
+  exists. Every other failure is still attempted once. Whether a run that crashes
+  mid-analysis is billed is not known; until it is, retries go no wider.
+- **The dry run stays opt-in.** **[RULED by Ashley]** The default of
+  `dragen_metering_preview` is `false`. When a value is given, only an explicit false
+  is a real run.
+- **A dry-run request cannot be lost on the way.** A parameter name the schema does not
+  know stops the run at start-up. The switch is read once, in `main.nf`, and reaches
+  the module as an input; the module puts `--metering-preview` first on the command
+  line and refuses an `ext.args` that names the flag or contains shell syntax.
+- **The launcher resumes its own session.** `scripts/cayuga_launch.sh` passes
+  `-resume <session id>` for the session it started for the same samplesheet and
+  output directory, refuses to start over a live run, and keeps earlier output. A new
+  launch directory, or a moved checkout, still has no cache; the durable guard remains
+  phase 2.
+
 ### 4.6 The key and the binary **[agent's call]**
 
 `--dragen_api_key_file` is a path, exported as `DRAGEN_API_KEY_FILE` for DRAGEN
@@ -350,6 +372,31 @@ passed first, with no `--validate-pangenome-reference` override.
 - The table's SHA-256 as downloaded is
   `4f5d1dbc8c4c934d15ef3d415d545c832d7fd9f3a1fbb7d83e4b14f90becbd93`; the fetch script
   is `spike/2026-11-19/scripts/fetch_illumina_hg38.sbatch`.
+
+### 7.5 Phase 1 acceptance on cayuga, 2026-11-19 **[measured]**
+
+Run with the code at commit `70e6fd0`, before the review's fix wave.
+
+- **Dry run:** 35 of 35 previews passed with no usage file. All 35 libraries carry
+  inline UMIs.
+- **Baseline:** the pipeline's row for `PM2083_cfP1-cfP2_cfDNA_5-base` equals spike run
+  4 exactly (1,138 / 1,186; 35 / 3,896; 182 / 14,887).
+- **Full sheet:** one library was refused once by the licence server (`HTTP error 403:
+  Forbidden (API Key 'wcm-cayuga' must only have DRAGEN scopes.)`) after 16 others had
+  finished. The run stopped, nothing was retried, and one resume completed the
+  remaining 18 from cache. 35 usage files, one per library; 823,078,954 bases in all.
+- **Pooled result, base quality 30 or more:** efficiency 17,408 / 18,151 = 95.91%
+  (95.61 to 96.19), inside 94.7 to 96.4%. Off-target at CpG 646 / 57,060 = 1.13% (1.05
+  to 1.22), above 0.4 to 0.9%. Off-target over all contexts 1.26% (1.22 to 1.31).
+- **Per library:** efficiency 25 consistent, 5 above, 2 below, 3 `low_n`; off-target at
+  CpG 23 consistent, 11 above, 1 `low_n`.
+- **The off-target rate is flat along the read** (1.05 to 1.46% in eight position bins),
+  equal in read 1 and read 2 (1.27% and 1.28%), and present in every context, so it does
+  not look like a trimming artefact.
+- The accepted MultiQC report lists no tool versions (a caching defect, since fixed);
+  each library's DRAGEN log carries the command line.
+- The table and report are in `results/phase1/` (not tracked) and on cayuga under
+  `.../ecms7991/processed/results-dragenfivebase/`.
 
 ## 8. Ashley's rulings, and what stays open
 

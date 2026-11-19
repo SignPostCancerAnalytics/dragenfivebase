@@ -14,13 +14,13 @@
 
 - **The API key is never read, printed, copied, staged or put on a command line.** Only its path travels, as the environment variable `DRAGEN_API_KEY_FILE`. Never pass `--api-key-file`, `--lic-server` or `DRAGEN_API_KEY_VALUE`.
 - **Never pass `--Aligner.clip-pe-overhang`.** It crashes the cytosine report in 4.6.2 (spec 7.1).
-- **DRAGEN processes never retry:** `maxRetries = 0`, `errorStrategy = 'finish'`, `maxForks` from `--dragen_max_forks`, default 4.
+- **DRAGEN processes never retry:** `maxRetries = 0`, `errorStrategy = 'finish'`, `maxForks` from `--dragen_max_forks`, default 4. Amended after the build by Ashley's ruling (spec 4.5a): a licence refusal before the analysis starts is retried inside the task script, and nothing else is.
 - **Metering.** Only the steps marked METERED in Task 7 start a real DRAGEN analysis. Together they use about 1 Gb of 5-Base usage. Everything else is free, including `--metering-preview`.
 - DRAGEN modules declare no `conda` and no `container`. DRAGEN is at `/home/fs01/asd2007/software/dragen-softwaremode-4.6.2.el8.x86_64` on cayuga.
 - `--methylation-baseq-threshold` defaults to 30.
 - Reference on cayuga: `/athena/elementolab/scratch/asd2007/sp/reference/dragen/hg38-alt_masked.cnv.graph.hla.methyl_cg.rna-12-r6.0-1` (38 GB, already unpacked, `methyl_cg/` at its top level).
 - Nextflow on cayuga: the user's shell pins `NXF_VER=25.10.2`, below the template floor. Runs of this pipeline set `NXF_VER=26.04.1` themselves. Do not edit `.bashrc`.
-- **Command-line parameters arrive as strings** on Nextflow 26.04.1 (measured: `--flag false` is the truthy string `"false"`, `--n 2` is `"2"`). Values from config, profiles and `-params-file` keep their types. So the dry-run switch is always read as `params.dragen_metering_preview.toString().toLowerCase() != 'false'`: only an explicit false starts a metered run, and any other value (`true`, `"TRUE"`, `"1"`, a typo) is a free preview. Integers used by Nextflow itself are cast.
+- **Command-line parameters arrive as strings** on Nextflow 26.04.1 (measured: `--flag false` is the truthy string `"false"`, `--n 2` is `"2"`). Values from config, profiles and `-params-file` keep their types. After the review's fix wave the switch is read once, in `main.nf`, and passed to the module as an input (spec 4.5a). Before that, the rule was: the dry-run switch is always read as `params.dragen_metering_preview.toString().toLowerCase() != 'false'`: only an explicit false starts a metered run, and any other value (`true`, `"TRUE"`, `"1"`, a typo) is a free preview. Integers used by Nextflow itself are cast.
 - cayuga's login node refuses bursts of short SSH connections. Reuse one multiplexed connection, and wait on long jobs with one background poll.
 - Python: stdlib only, must run on 3.12, frozen dataclasses, no mutation of inputs, functions under 50 lines, named constants for thresholds.
 - Git: work on branch `dev`. Commit messages are `<type>: <description>` with no attribution lines. No em-dashes in prose, in any file.
