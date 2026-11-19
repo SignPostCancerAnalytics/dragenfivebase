@@ -163,7 +163,7 @@ nextflow_process {
 
         then {
             assert process.failed
-            assert process.errorReport.contains('EMPTY.bam')
+            assert process.errorReport.contains('non-empty EMPTY.bam')
         }
     }
 
@@ -225,6 +225,36 @@ nextflow_process {
             def log = path(process.out.log[0][1]).text
             assert !log.contains('--metering-preview')
             assert process.out.methyl_metrics.size() == 1
+        }
+    }
+
+    test("any other string is a preview") {
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+                dragen_metering_preview = 'TRUE'
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def log = path(process.out.log[0][1]).text
+            assert log.contains('--metering-preview')
+            assert process.out.methyl_metrics.size() == 0
         }
     }
 
