@@ -1,0 +1,94 @@
+repository_type: pipeline
+
+nf_core_version: 4.2.2
+
+lint:
+  files_unchanged:
+    - LICENSE
+    - .github/ISSUE_TEMPLATE/bug_report.yml
+    - .github/ISSUE_TEMPLATE/config.yml
+    - .github/ISSUE_TEMPLATE/feature_request.yml
+    - .github/PULL_REQUEST_TEMPLATE.md
+    - .github/workflows/branch.yml
+    - .github/workflows/pr-comment.yml
+    - .github/workflows/linting.yml
+    - .github/.dockstore.yml
+    - docs/CONTRIBUTING.md
+    - .prettierignore
+    - .prettierignore
+    - CODE_OF_CONDUCT.md
+    - assets/nf-core-dragenfivebase_logo_light.png
+    - docs/images/nf-core-dragenfivebase_logo_light.png
+    - docs/images/nf-core-dragenfivebase_logo_dark.png
+    - .github/ISSUE_TEMPLATE/bug_report.yml
+    - .github/PULL_REQUEST_TEMPLATE.md
+    - assets/email_template.txt
+    - docs/README.md
+  nextflow_config:
+    - process.cpus
+    - process.memory
+    - process.time
+    - custom_config
+    - params.custom_config_version
+    - params.custom_config_base
+    - manifest.name
+    - manifest.homePage
+  multiqc_config:
+    - report_comment
+  files_exist:
+    - .github/workflows/branch.yml
+    - .github/workflows/nf-test.yml
+    - .github/actions/get-shards/action.yml
+    - .github/actions/nf-test/action.yml
+    - .github/workflows/pr-comment.yml
+    - .github/workflows/linting.yml
+    - LICENSE
+    - conf/igenomes.config
+    - conf/igenomes_ignored.config
+    - .github/ISSUE_TEMPLATE/bug_report.yml
+    - .github/ISSUE_TEMPLATE/feature_request.yml
+    - .github/PULL_REQUEST_TEMPLATE.md
+    - .github/.dockstore.yml
+    - docs/CONTRIBUTING.md
+    - assets/email_template.html
+    - assets/sendmail_template.txt
+    - assets/email_template.txt
+    - conf/igenomes.config
+    - CODE_OF_CONDUCT.md
+    - assets/nf-core-dragenfivebase_logo_light.png
+    - docs/images/nf-core-dragenfivebase_logo_light.png
+    - docs/images/nf-core-dragenfivebase_logo_dark.png
+    - .github/ISSUE_TEMPLATE/config.yml
+    - .github/workflows/awstest.yml
+    - .github/workflows/awsfulltest.yml
+  readme:
+    - nextflow_badge
+    - nextflow_badge
+    - nfcore_template_badge
+  included_configs: false
+
+template:
+  org: SignPostCancerAnalytics
+  name: dragenfivebase
+  description: DRAGEN 5-base analysis in software mode on Slurm
+  author: Ashley Doane
+  version: 0.1.0dev
+  force: true
+  outdir: /var/folders/jf/wz4vtwt570sd9lp0r8lm4x1m0000gn/T/tmp.p8C69B4R8A/pipeline
+  skip_features:
+    - github
+    - ci
+    - igenomes
+    - fastqc
+    - gitpod
+    - codespaces
+    - email
+    - adaptivecard
+    - slackreport
+    - seqera_platform
+    - rocrate
+    - github_badges
+    - vscode
+    - nf_core_configs
+    - license
+  is_nfcore: false

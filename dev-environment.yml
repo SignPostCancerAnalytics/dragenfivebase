@@ -1,0 +1,8 @@
+name: dragenfivebase-dev
+channels: [conda-forge, bioconda]
+dependencies:
+  - nextflow=26.04
+  - nf-core=4.2.2
+  - nf-test=0.9.5
+  - multiqc
+  - pytest
