@@ -9,6 +9,8 @@ First version of SignPostCancerAnalytics/dragenfivebase, created with the [nf-co
 
 Accepted on cayuga on 2026-11-19 with the 35 libraries of the ecms7991 test pool. The libraries were metered for 823,078,954 bases of 5-Base usage in total. One library was refused once by the licence server with an HTTP 403 and completed on a resume without being billed twice.
 
+The MultiQC report and `pipeline_info/dragenfivebase_software_mqc_versions.yml` of that accepted run list no tool versions, DRAGEN's included: a resume after a failed run reused the failed run's versions file, which held only the Nextflow and pipeline versions. The versions file is no longer cached, so later runs list every tool. The accepted report was not regenerated, because that would meter all 35 libraries again; each library's `dragen/<sample>/dragen_run_*.log` records the DRAGEN command line it ran with.
+
 ### `Added`
 
 - `FASTQ_UMI_LAYOUT`: decides from the start of each FASTQ whether a library carries its UMIs inline or in the read names, and stops the run when it cannot tell.

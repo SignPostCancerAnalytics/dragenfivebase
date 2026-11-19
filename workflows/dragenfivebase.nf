@@ -97,6 +97,8 @@ workflow DRAGENFIVEBASE {
         def ch_collated_versions = softwareVersionsToYAML(ch_versions.mix(topic_versions.versions_file))
             .mix(topic_versions_string)
             .collectFile(
+                // Not cached: a resume after a failed run would return the failed run's file
+                cache: false,
                 storeDir: "${outdir}/pipeline_info",
                 name:  'dragenfivebase_software_'  + 'mqc_'  + 'versions.yml',
                 sort: true,
