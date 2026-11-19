@@ -273,6 +273,52 @@ nextflow_pipeline {
         }
     }
 
+    test("the real scripts against the fake DRAGEN") {
+
+        when {
+            // Lane 1 is a copy named to sort after lane 2, so only samplesheet order puts it first
+            def input_dir = new File("$launchDir/input")
+            input_dir.mkdirs()
+            ['R1', 'R2'].each { mate ->
+                java.nio.file.Files.copy(
+                    new File(fastq("$projectDir", "header_${mate}")).toPath(),
+                    new File(input_dir, "lane_z_${mate}.fastq.gz").toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                )
+            }
+            def samplesheet = writeSamplesheet(input_dir.path, [
+                    ['lib_a', fastq("$projectDir", 'inline_R1'), fastq("$projectDir", 'inline_R2')],
+                    ['lib_b', "${input_dir.path}/lane_z_R1.fastq.gz".toString(), "${input_dir.path}/lane_z_R2.fastq.gz".toString()],
+                    ['lib_b', fastq("$projectDir", 'header_R1'), fastq("$projectDir", 'header_R2')],
+                ])
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            assert workflow.success
+            def inline_log = new File("$outputDir/dragen/lib_a/dragen_run_fake.log").text
+            def header_log = new File("$outputDir/dragen/lib_b/dragen_run_fake.log").text
+            // the layout found by FASTQ_UMI_LAYOUT decides the trimming
+            assert inline_log.contains('--read-trimmers fixed-len,adapter --trim-r1-5prime 8 --trim-r2-5prime 8')
+            assert !header_log.contains('--read-trimmers')
+            assert !header_log.contains('--trim-')
+            // the header warning reaches only Nextflow's log in a quiet run
+            def nextflow_log = new File("$launchDir/meta/nextflow.log").text
+            assert nextflow_log.contains('lib_b: UMIs are in the read names')
+            assert !nextflow_log.contains('lib_a: UMIs are in the read names')
+            // lanes reach DRAGEN in samplesheet order
+            assert header_log =~ /(?m)^lib_b\.1,lib_b,lib_b,1,\S*\/lane_z_R1\.fastq\.gz,\S*\/lane_z_R2\.fastq\.gz$/
+            assert header_log =~ /(?m)^lib_b\.2,lib_b,lib_b,2,\S*\/header_R1\.fastq\.gz,\S*\/header_R2\.fastq\.gz$/
+            [inline_log, header_log].each { log -> assert !log.contains('--metering-preview') }
+            def table = new File("$outputDir/conversion/conversion_efficiency.tsv").readLines()
+            assert table.collect { line -> line.tokenize('\t')[0] } == ['sample', 'lib_a', 'lib_b', 'pooled']
+            assert new File("$outputDir/multiqc/multiqc_report.html").exists()
+        }
+    }
+
     // Command-line values arrive as strings: these two runs use the real scripts and the fake DRAGEN
 
     test('the string "false" is not a preview') {
