@@ -60,7 +60,8 @@ workflow PIPELINE_INITIALISATION {
         before_text = before_text.replaceAll(/\033\[[0-9;]*m/, '')
     }
 
-    command = "nextflow run ${workflow.manifest.name} -profile <docker/singularity/.../institute> --input samplesheet.csv --outdir <OUTDIR>"
+    // A dry run through the launcher; see docs/usage.md before a metered run
+    command = "scripts/cayuga_launch.sh LAUNCH_DIR SAMPLESHEET OUTDIR --dragen_metering_preview"
 
     UTILS_NFSCHEMA_PLUGIN (
         workflow,
@@ -126,8 +127,10 @@ workflow PIPELINE_COMPLETION {
 
     }
 
+    // Captured here: script globals are no longer set when the handler runs
+    def usage_doc = "${projectDir}/docs/usage.md"
     workflow.onError {
-        log.error "Pipeline failed. Please refer to troubleshooting docs for common issues: https://nf-co.re/docs/running/troubleshooting"
+        log.error "Pipeline failed. Before you relaunch, read 'When a DRAGEN task fails' and 'After a licence refusal' in ${usage_doc}: a relaunch done another way can meter libraries again."
     }
 }
 

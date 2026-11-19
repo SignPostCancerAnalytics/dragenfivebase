@@ -31,11 +31,18 @@ Only an explicit `false` (in any case, so `FALSE` too) starts a real run. Any ot
 
 The pipeline adds `--metering-preview` to the DRAGEN command itself; it is not part of the DRAGEN recipe in `ext.args`. A config that sets `ext.args` for `DRAGEN_FIVEBASE` replaces the whole recipe, including `--methylation-baseq-threshold`, so start from the recipe in `conf/modules.config` and add to it. Such a config cannot turn a dry run into a real run, and a recipe that contains `--metering-preview` itself is refused before DRAGEN starts.
 
-After a dry run, check that it exited cleanly and that each library's `dragen/<sample>/dragen_run_*.log` in the output directory ends with `This run will be metered as a 5-Base product.` and `Dry run requested: skipping run, no metering record emitted.` Only then start the real run. The size of the real run's charge comes from its input bases, as the next section explains.
+After a dry run, check that it exited cleanly and that DRAGEN accepted every library. Each library's `dragen/<sample>/dragen_run_*.log` in the output directory should hold `This run will be metered as a 5-Base product.` and `Dry run requested: skipping run, no metering record emitted.` These commands list every log that lacks either line, so both must print nothing:
+
+```bash
+grep -L 'This run will be metered as a 5-Base product' OUTDIR/dragen/*/dragen_run_*.log
+grep -L 'Dry run requested' OUTDIR/dragen/*/dragen_run_*.log
+```
+
+Also check that there is one `dragen/<sample>/` directory for each library in the samplesheet. Only then start the real run. The size of the real run's charge comes from its input bases, as the next section explains.
 
 ### What a real run costs
 
-Illumina meters 5-Base usage in bases. In the one measured run, a library of 210,000 read pairs was metered at 63,495,802 bases, which equals its input bases, so expect a library to be metered for its input bases. The 35 libraries of the test pool together come to about 1 Gb. Illumina's price list does not give the rate per gigabase, so this document cannot turn usage into a price.
+Illumina meters 5-Base usage in bases. In the first measured run, a library of 210,000 read pairs was metered at 63,495,802 bases, which equals its input bases, so expect a library to be metered for its input bases. The 35 libraries of the test pool were metered for 823,078,954 bases in total. Illumina's price list does not give the rate per gigabase, so this document cannot turn usage into a price.
 
 Each finished library writes its metered usage to `dragen/<sample>/Software_run_*_usage.txt`.
 
@@ -47,7 +54,7 @@ To continue, run the same launcher command again, with the same `LAUNCH_DIR`. Th
 
 `LAUNCH_DIR` is for the launcher only. Nextflow's own `-resume` without a session ID resumes whatever ran last in the directory, so a `--help` or a dry run started there by hand would make it miss the cache; the launcher never uses it, and refuses a `-resume` among its extra arguments.
 
-The cache is lost, and every library runs again and is metered again, when:
+The cache is lost, and every library runs again and is metered again (823,078,954 bases for the 35-library test pool), when:
 
 - the run starts in a new `LAUNCH_DIR`;
 - the checkout is moved or cloned again, even with no change to its files;
@@ -58,7 +65,25 @@ Changing a library's FASTQs, their lane order or its sample name reruns that lib
 
 Before you relaunch after a failure, look in the work directory of each failed DRAGEN task; `nextflow.out` and `.nextflow.log` give its path. A `Software_run_*_usage.txt` there means DRAGEN finished that library and it was metered.
 
-At most four DRAGEN tasks run at once. Change this with `--dragen_max_forks`.
+At most four DRAGEN tasks run at once. Change this with `--dragen_max_forks` on the command line or in a `-params-file`; a value set in a `-c` config file is ignored.
+
+### After a licence refusal
+
+A licence refusal looks like this: the DRAGEN task exits with status 134 within seconds, and its output (`.command.log` in its work directory) holds a line that starts `LM server returned HTTP error 403`. In the one refusal seen so far, during the acceptance run, that line said the key had the wrong scopes, yet tasks that started at the same moment with the same key were accepted, and a relaunch with nothing changed completed every library. It looked transient, so there was nothing to fix before the relaunch.
+
+1. Wait until the failed run has fully ended. Other DRAGEN tasks keep running after a failure and are metered as they finish; `kill -0 $(cat LAUNCH_DIR/.nextflow.pid)` fails once Nextflow has exited.
+2. Confirm that the refused task was not metered: its work directory has no `Software_run_*_usage.txt`. If in doubt, check Illumina's usage reporting.
+3. Run the same launcher command again, with the same `LAUNCH_DIR`, as described above.
+4. When the relaunch has finished, check that there is exactly one usage file per library. This prints nothing when every library has exactly one:
+
+   ```bash
+   for library in OUTDIR/dragen/*/; do
+       count=$(ls "$library"Software_run_*_usage.txt 2>/dev/null | wc -l)
+       [ "$count" -eq 1 ] || echo "$library: $count usage files"
+   done
+   ```
+
+A dry run cannot tell you whether the licence works again if you start it in a launch directory that already ran the same dry run: its DRAGEN tasks are taken from the cache, so DRAGEN is never called, and the run still reports success. To re-check the licence with a dry run, use a new `LAUNCH_DIR` and a new `OUTDIR`.
 
 ## The launcher
 
@@ -112,7 +137,7 @@ LIB_B,/path/to/LIB_B_S2_L001_R1_001.fastq.gz,/path/to/LIB_B_S2_L001_R2_001.fastq
 | `fastq_1` | Path to the gzipped read 1 FASTQ (`.fastq.gz` or `.fq.gz`), with no spaces. The file must exist.                                                                                                   |
 | `fastq_2` | Path to the gzipped read 2 FASTQ, with the same rules. Both reads are required; single-end data is not accepted.                                                                                   |
 
-Rows that share a `sample` are lanes of one library. They go to one DRAGEN run, as lanes 1, 2 and so on in samplesheet order, and give one set of results. Other columns, such as an empty `genome` column, are ignored. Each FASTQ may appear only once in the whole samplesheet, because a file listed under two libraries would be metered twice; the run stops at start-up if one repeats, and a symlink to a listed file counts as that file.
+Rows that share a `sample` are lanes of one library. They go to one DRAGEN run, as lanes 1, 2 and so on in samplesheet order, and give one set of results. Libraries with more than one lane have been run only against the test stand-in for DRAGEN, not on a real DRAGEN; every library of the acceptance run had one lane. Other columns, such as an empty `genome` column, are ignored. Each FASTQ may appear only once in the whole samplesheet, because a file listed under two libraries would be metered twice; the run stops at start-up if one repeats, and a symlink to a listed file counts as that file.
 
 ## Reference
 
@@ -133,7 +158,9 @@ Then pass the unpacked directory that holds `methyl_cg/` as `--dragen_index`. Th
 Before DRAGEN runs, the pipeline reads the first 20,000 reads of every FASTQ of a library and decides where the library carries its UMIs. The layout decides how DRAGEN is called.
 
 - **`inline`**: no read name carries a UMI, and at least 80% of the sampled reads start with one of the 120 commonest 7-base sequences. Each read opens with a 7-base UMI and one linker base. DRAGEN trims 8 bases from the 5' end of read 1 and read 2, and trims the adapter `CTGTCTCTTATACACATCT` (in `assets/adapter_5base.fa`) from both reads.
-- **`header`**: every sampled read name carries a `UMI1+UMI2` field as its eighth colon-separated field. DRAGEN runs the same recipe without the trimming and without UMI collapsing. **This path has not been run on real data**, and the pipeline logs a warning for every `header` library.
+- **`header`**: every sampled read name carries a `UMI1+UMI2` field as its eighth colon-separated field. DRAGEN runs the same recipe without the trimming. **This path has not been run on real data**, and the pipeline logs a warning for every `header` library.
+
+Neither layout collapses UMIs.
 
 The run stops with a message naming the file when:
 
@@ -148,11 +175,11 @@ The run stops with a message naming the file when:
 
 The full list, with defaults, is in `nextflow_schema.json`; `--help` prints it. The ones you are most likely to change:
 
-| Parameter                                                | Default    | Meaning                                                                                            |
-| -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------- |
-| `--dragen_metering_preview`                              | `false`    | Dry run unless it is `false`; see above.                                                           |
-| `--dragen_max_forks`                                     | 4          | Most DRAGEN tasks running at once.                                                                 |
-| `--methylation_baseq_threshold`                          | 30         | Lowest base quality a cytosine call needs to count in the methylation reports.                     |
-| `--expected_efficiency_min`, `--expected_efficiency_max` | 94.7, 96.4 | Expected range, in percent, of the conversion efficiency; see [output](output.md).                 |
-| `--expected_off_target_min`, `--expected_off_target_max` | 0.4, 0.9   | Expected range, in percent, of the off-target conversion.                                          |
-| `--conversion_min_observations`                          | 100        | Fewest cytosine observations a spike-in needs before its rate is compared with the expected range. |
+| Parameter                                                | Default    | Meaning                                                                                                          |
+| -------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| `--dragen_metering_preview`                              | `false`    | Dry run unless it is `false`; see above.                                                                         |
+| `--dragen_max_forks`                                     | 4          | Most DRAGEN tasks running at once. Set it on the command line or in a `-params-file`, not in a `-c` config file. |
+| `--methylation_baseq_threshold`                          | 30         | Lowest base quality a cytosine call needs to count in the methylation reports.                                   |
+| `--expected_efficiency_min`, `--expected_efficiency_max` | 94.7, 96.4 | Expected range, in percent, of the conversion efficiency; see [output](output.md).                               |
+| `--expected_off_target_min`, `--expected_off_target_max` | 0.4, 0.9   | Expected range, in percent, of the off-target conversion.                                                        |
+| `--conversion_min_observations`                          | 100        | Fewest cytosine observations a spike-in needs before its rate is compared with the expected range.               |

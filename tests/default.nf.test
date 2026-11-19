@@ -319,6 +319,28 @@ nextflow_pipeline {
         }
     }
 
+    test("a failed DRAGEN task points at the relaunch instructions") {
+
+        when {
+            // the fake DRAGEN aborts with status 134 for a library named CRASH
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    ['CRASH', fastq("$projectDir", 'inline_R1'), fastq("$projectDir", 'inline_R2')],
+                ])
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.failed().count { task -> task.name.contains(':DRAGEN_FIVEBASE') } == 1
+            // the handler's source holds a placeholder; only the message has the resolved path
+            assert output.contains("read 'When a DRAGEN task fails' and 'After a licence refusal' in ${projectDir}/docs/usage.md")
+        }
+    }
+
     // Command-line values arrive as strings: these two runs use the real scripts and the fake DRAGEN
 
     test('the string "false" is not a preview') {
