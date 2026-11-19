@@ -20,7 +20,7 @@
 - `--methylation-baseq-threshold` defaults to 30.
 - Reference on cayuga: `/athena/elementolab/scratch/asd2007/sp/reference/dragen/hg38-alt_masked.cnv.graph.hla.methyl_cg.rna-12-r6.0-1` (38 GB, already unpacked, `methyl_cg/` at its top level).
 - Nextflow on cayuga: the user's shell pins `NXF_VER=25.10.2`, below the template floor. Runs of this pipeline set `NXF_VER=26.04.1` themselves. Do not edit `.bashrc`.
-- **Command-line parameters arrive as strings** on Nextflow 26.04.1 (measured: `--flag false` is the truthy string `"false"`, `--n 2` is `"2"`). Values from config, profiles and `-params-file` keep their types. So the dry-run switch is always read as `params.dragen_metering_preview.toString() == 'true'`, and integers used by Nextflow itself are cast.
+- **Command-line parameters arrive as strings** on Nextflow 26.04.1 (measured: `--flag false` is the truthy string `"false"`, `--n 2` is `"2"`). Values from config, profiles and `-params-file` keep their types. So the dry-run switch is always read as `params.dragen_metering_preview.toString().toLowerCase() != 'false'`: only an explicit false starts a metered run, and any other value (`true`, `"TRUE"`, `"1"`, a typo) is a free preview. Integers used by Nextflow itself are cast.
 - cayuga's login node refuses bursts of short SSH connections. Reuse one multiplexed connection, and wait on long jobs with one background poll.
 - Python: stdlib only, must run on 3.12, frozen dataclasses, no mutation of inputs, functions under 50 lines, named constants for thresholds.
 - Git: work on branch `dev`. Commit messages are `<type>: <description>` with no attribution lines. No em-dashes in prose, in any file.
@@ -446,9 +446,10 @@ Every test sets `params { dragen_home = "$projectDir/tests/fake_dragen" }` and p
 | header library is not trimmed | `umi_layout:'header'`, the header pair | success; `log` contains neither `--read-trimmers` nor `--trim-` |
 | two lanes make two rows | inline pair then header pair as four files | success; `log` contains `lib1.1,lib1,lib1,1,` and `lib1.2,lib1,lib1,2,` |
 | a crash is not retried | `id:'CRASH'` | `process.failed`; `process.trace.tasks().size() == 1` |
-| a real run that leaves no results fails | `id:'EMPTY'` | `process.failed`; `process.errorReport.contains('EMPTY.bam')` |
+| a real run that leaves no results fails | `id:'EMPTY'` | `process.failed`; `process.errorReport` contains the check's own message naming `EMPTY.bam` (a string the script text does not contain, since Nextflow echoes the script in the report) |
 | metering preview keeps only the log | `params.dragen_metering_preview = true` | success; `log` contains `--metering-preview`; `process.out.methyl_metrics.size() == 0`; `process.out.bam.size() == 0` |
 | the string "false" is not a preview | `params.dragen_metering_preview = 'false'` | success; `log` does not contain `--metering-preview`; `process.out.methyl_metrics.size() == 1` |
+| any other string is a preview | `params.dragen_metering_preview = 'TRUE'` | success; `log` contains `--metering-preview`; `process.out.methyl_metrics.size() == 0` |
 | unknown layout stops before DRAGEN | `umi_layout:'other'` | `process.failed`; `process.errorReport.contains("unknown umi_layout 'other'")` |
 
 Add to `tests/nextflow.config`: `process { withName: 'DRAGEN_FIVEBASE' { ext.open_files = 256 } }`, because neither macOS nor CI runners can raise the limit to 72,000.
@@ -491,7 +492,7 @@ withName: 'DRAGEN_FIVEBASE' {
         '--methylation-generate-cytosine-report true',
         '--mbias-report-include-overlaps true',
         "--methylation-baseq-threshold ${params.methylation_baseq_threshold}",
-        params.dragen_metering_preview.toString() == 'true' ? '--metering-preview' : '',
+        params.dragen_metering_preview.toString().toLowerCase() != 'false' ? '--metering-preview' : '',
     ].join(' ').trim() }
     publishDir = [ path: { "${params.outdir}/dragen/${meta.id}" }, mode: params.publish_dir_mode ]
 }
@@ -499,7 +500,7 @@ withName: 'DRAGEN_FIVEBASE' {
 
 - [ ] **Step 7: Write `modules/local/dragen/fivebase/main.nf`** to the interface and decisions above, with `tag "${meta.id}"`, `label 'dragen'`, and no `conda` or `container`.
 
-- [ ] **Step 8: Run the tests.** Expected: 8 passed.
+- [ ] **Step 8: Run the tests.** Expected: 9 passed.
 
 - [ ] **Step 9: Commit.** `git commit -m "feat: add the DRAGEN 5-base module with no-retry and dry-run guards"` after `git add` of the files above.
 
@@ -541,7 +542,7 @@ Run: `nf-test test tests/default.nf.test`. Expected: FAIL.
 
 - [ ] **Step 5: Wire `workflows/dragenfivebase.nf`**
 
-The workflow takes three more inputs from `main.nf`: `dragen_index`, the adapter file `"${projectDir}/assets/adapter_5base.fa"`, and `metering_preview`, which `main.nf` computes as `params.dragen_metering_preview.toString() == 'true'`.
+The workflow takes three more inputs from `main.nf`: `dragen_index`, the adapter file `"${projectDir}/assets/adapter_5base.fa"`, and `metering_preview`, which `main.nf` computes as `params.dragen_metering_preview.toString().toLowerCase() != 'false'`.
 
 1. `FASTQ_UMI_LAYOUT(ch_samplesheet)`, then join its `layout` back onto the reads and add `umi_layout` to `meta`. For a `header` library, `log.warn` once per library that the read-name UMI path runs without UMI collapsing and has not been run on real data.
 2. `DRAGEN_FIVEBASE(reads, file(dragen_index), adapters)`.
