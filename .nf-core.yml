@@ -85,6 +85,10 @@ lint:
     # github_badges skipped: the README carries no badges
     - nextflow_badge
     - nfcore_template_badge
+  nf_test_content:
+    # unrecognised parameters stop the run, and no test uses nf-core's module test
+    # data, so tests/nextflow.config does not set modules_testdata_base_path
+    - tests/nextflow.config
   # nf_core_configs skipped: no institutional configs are included
   included_configs: false
 

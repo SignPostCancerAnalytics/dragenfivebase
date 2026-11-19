@@ -131,6 +131,52 @@ nextflow_pipeline {
         }
     }
 
+    test("a misspelt dry-run parameter stops at start-up") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", twoLibraryRows("$projectDir"))
+            params {
+                input                  = samplesheet
+                outdir                 = "$outputDir"
+                dragen_metering_prevew = true
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('The following invalid input values have been detected')
+            assert output.contains('* --dragen_metering_prevew: true')
+            assert !new File("$outputDir/dragen").exists()
+        }
+    }
+
+    test("the dry-run flag written with hyphens stops at start-up") {
+
+        options "-stub --dragen-metering-preview"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", twoLibraryRows("$projectDir"))
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('The following invalid input values have been detected')
+            // nf-schema names the parameter in camelCase; the echoed command line keeps the hyphens
+            assert output.contains('* --dragenMeteringPreview: true')
+            assert !new File("$outputDir/dragen").exists()
+        }
+    }
+
     test("metering preview") {
 
         options "-stub"
