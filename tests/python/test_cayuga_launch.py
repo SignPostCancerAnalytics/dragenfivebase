@@ -72,9 +72,9 @@ def sheet(tmp_path) -> Path:
     return path
 
 
-def launch(tmp_path, env, *args) -> subprocess.CompletedProcess:
+def launch(tmp_path, env, *args, launcher: Path = LAUNCHER) -> subprocess.CompletedProcess:
     return subprocess.run(
-        ["bash", str(LAUNCHER), *map(str, args)], cwd=tmp_path, env=env, capture_output=True, text=True
+        ["bash", str(launcher), *map(str, args)], cwd=tmp_path, env=env, capture_output=True, text=True
     )
 
 
@@ -217,6 +217,24 @@ def test_relative_paths_from_another_directory_are_the_same_run(tmp_path, env, s
     first, resumed = relaunch_after_end(
         tmp_path, env, dead_pid, ("L", "sheet.csv", "out"), ("../L", "../sheet.csv", "../out"), cwd=elsewhere
     )
+    assert resumed == first
+
+
+def test_a_checkout_reached_through_a_symlink_is_the_same_run(tmp_path, env, sheet, dead_pid):
+    alias = tmp_path / "alias"
+    alias.symlink_to(LAUNCHER.parents[1], target_is_directory=True)
+    assert launch(tmp_path, env, "L", sheet, "out").returncode == 0
+    (tmp_path / "L" / ".nextflow.pid").write_text(f"{dead_pid}\n")
+    result = launch(tmp_path, env, "L", sheet, "out", launcher=alias / "scripts" / "cayuga_launch.sh")
+    assert result.returncode == 0, result.stderr
+    assert calls(tmp_path)[-1].startswith(f"-bg run {LAUNCHER.parents[1]} -profile cayuga")
+    assert resumed_session(tmp_path) == first_session(tmp_path / "L")
+
+
+def test_a_samplesheet_reached_through_a_symlink_is_the_same_run(tmp_path, env, sheet, dead_pid):
+    linked = tmp_path / "linked.csv"
+    linked.symlink_to(sheet)
+    first, resumed = relaunch_after_end(tmp_path, env, dead_pid, ("L", sheet, "out"), ("L", linked, "out"))
     assert resumed == first
 
 

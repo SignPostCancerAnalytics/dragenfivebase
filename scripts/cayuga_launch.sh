@@ -57,20 +57,26 @@ if ! command -v java >/dev/null 2>&1; then
     fail "java is not on PATH. Run this from a login shell, after 'module load java/jdk22'."
 fi
 
+if ! command -v realpath >/dev/null 2>&1; then
+    fail "realpath is not on PATH."
+fi
+
 # Relative paths are taken from where the script was started, not from LAUNCH_DIR.
-# Paths become absolute and physical, so that out/, ./out and a path given from
-# another directory name the same run as out when compared with the history.
+# Every path, the checkout's included, goes through realpath, so that out/, ./out, a
+# path given from another directory and a path through a symlink the admins set up
+# (such as /athena/elementolab for /athena/cayuga_0014) all name the same run when
+# compared with the history.
 physical_dir() {
     mkdir -p "$1"
-    (cd "$1" && pwd -P)
+    realpath "$1"
 }
 
 launch_dir=$(physical_dir "$1")
-samplesheet="$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")"
+samplesheet=$(realpath "$2")
 outdir=$(physical_dir "$3")
 shift 3
 
-repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+repo_root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 
 # The user's shell pins an older Nextflow, below this pipeline's floor
 export NXF_VER="$NEXTFLOW_VERSION"
