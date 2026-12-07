@@ -87,9 +87,13 @@ workflow PIPELINE_INITIALISATION {
     // Check the reference and the samplesheet before any task starts
     //
     assertFivebaseIndex(dragen_index)
+    assertKnownColumns(input)
     def samplesheet_rows = samplesheetToList(input, "${projectDir}/assets/schema_input.json")
     assertUniqueFastqs(samplesheet_rows)
     assertNoReservedSampleName(samplesheet_rows)
+    def pair_names = pairsOf(samplesheet_rows)
+    def library_count = samplesheet_rows.collect { row -> row[0].id }.toUnique().size()
+    describePairs(pair_names, library_count).each { line -> log.info(line) }
 
     //
     // One item per sample: rows sharing a sample are lanes, kept in samplesheet order
@@ -98,10 +102,13 @@ workflow PIPELINE_INITIALISATION {
         .fromList(samplesheet_rows)
         .map { meta, fastq_1, fastq_2 -> [ meta.id, meta, [ fastq_1, fastq_2 ] ] }
         .groupTuple()
-        .map { _id, metas, fastq_pairs -> [ metas[0], fastq_pairs.flatten() ] }
+        .map { id, _metas, fastq_pairs -> [ [ id: id ], fastq_pairs.flatten() ] }
+
+    def ch_pairs = channel.fromList(pair_names.collect { tumor, normal -> [ tumor, normal ] })
 
     emit:
     samplesheet = ch_samplesheet
+    pairs       = ch_pairs
     versions    = ch_versions
 }
 
@@ -159,6 +166,77 @@ def assertNoReservedSampleName(List rows) {
     if (rows.any { row -> row[0].id == 'pooled' }) {
         error("The sample name 'pooled' is reserved for the pooled row of the conversion table; rename that library in the samplesheet.")
     }
+}
+
+//
+// Stop on a samplesheet column the pipeline does not read. nf-schema only warns about one,
+// and a misspelt normal header would run every pair as two single libraries.
+//
+def assertKnownColumns(String samplesheet) {
+    def known = ['sample', 'fastq_1', 'fastq_2', 'normal', 'genome']
+    def header_line = file(samplesheet).withReader { reader -> reader.readLine() } ?: ''
+    def names = header_line.split(',').collect { name -> name.trim() }
+    def unknown = names.findAll { name -> !(name in known) }
+    if (unknown) {
+        error("The samplesheet has columns this pipeline does not read: ${unknown.join(', ')}. It reads sample, fastq_1, fastq_2, normal and genome.")
+    }
+}
+
+//
+// Read the tumor-normal pairs of the samplesheet, tumor name to normal name in samplesheet order,
+// and stop on any pairing that would bill for the wrong thing. When several refusals apply,
+// the first of this order is reported.
+//
+def pairsOf(List rows) {
+    def rows_by_sample = rows.groupBy { row -> row[0].id }
+    def samples = rows_by_sample.keySet()
+    def normals_by_sample = rows_by_sample.collectEntries { sample, sample_rows ->
+        [ sample, sample_rows.collect { row -> row[0].normal ?: '' }.toUnique() ]
+    }
+
+    normals_by_sample.each { sample, normals ->
+        normals.findAll { normal -> normal && !(normal in samples) }.each { normal ->
+            error("${sample}: its normal '${normal}' is not a sample in the samplesheet.")
+        }
+    }
+    normals_by_sample.each { sample, normals ->
+        if (normals.size() > 1) {
+            error("${sample}: its rows disagree on normal.")
+        }
+    }
+
+    def pairs = normals_by_sample.findAll { _sample, normals -> normals[0] }.collectEntries { sample, normals -> [ sample, normals[0] ] }
+    pairs.each { tumor, normal ->
+        if (tumor == normal) {
+            error("${tumor}: a sample cannot be its own normal.")
+        }
+    }
+    pairs.each { tumor, normal ->
+        if (pairs.containsKey(normal)) {
+            error("${normal}: it is the normal of ${tumor}, so it cannot name a normal of its own.")
+        }
+    }
+    pairs.values().toUnique().each { normal ->
+        def tumors = pairs.findAll { _tumor, other -> other == normal }.keySet()
+        if (tumors.size() > 1) {
+            error("${normal}: more than one tumor names it as normal (${tumors.join(', ')}); a normal can serve one tumor.")
+        }
+    }
+    pairs.each { tumor, normal ->
+        if ("${tumor}_vs_${normal}".toString() in samples) {
+            error("${tumor}_vs_${normal}: this is also the name of the pair ${tumor} and ${normal}; rename the sample.")
+        }
+    }
+    return pairs
+}
+
+//
+// The start-up log lines: the counts, then each pair by name
+//
+def describePairs(Map pairs, int libraries) {
+    def single_libraries = libraries - pairs.size() * 2
+    return ["Tumor-normal pairs: ${pairs.size()}; single libraries: ${single_libraries}".toString()] +
+        pairs.collect { tumor, normal -> "  ${tumor} (tumor) with ${normal} (normal)".toString() }
 }
 
 //

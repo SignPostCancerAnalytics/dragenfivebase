@@ -1,9 +1,12 @@
 // The helpers are closures, not methods: nf-test resolves calls inside its blocks
 // against its own context, which cannot see script methods but does see script locals.
-def writeSamplesheet = { String directory, List<List<String>> rows ->
+def defaultHeader = 'sample,fastq_1,fastq_2,genome'
+
+// With the default header each row gets an empty genome field; with any other header the rows are written as given
+def writeSamplesheet = { String directory, List<List<String>> rows, String header = defaultHeader ->
     new File(directory).mkdirs()
     def samplesheet = new File(directory, 'samplesheet.csv')
-    def lines = ['sample,fastq_1,fastq_2,genome'] + rows.collect { row -> (row + ['']).join(',') }
+    def lines = [header] + rows.collect { row -> (header == defaultHeader ? row + [''] : row).join(',') }
     samplesheet.text = lines.join('\n') + '\n'
     return samplesheet.path
 }
@@ -19,6 +22,13 @@ def twoLibraryRows = { String projectDir ->
         ['lib_b', fastq(projectDir, 'random_R1'), fastq(projectDir, 'random_R2')],
     ]
 }
+
+// One samplesheet row: reads is the fixture pair, inline, header or random
+def pairRow = { String projectDir, String sample, String reads, String normal ->
+    return [sample, fastq(projectDir, "${reads}_R1"), fastq(projectDir, "${reads}_R2"), normal]
+}
+
+def normalHeader = 'sample,fastq_1,fastq_2,normal'
 
 nextflow_pipeline {
 
@@ -387,6 +397,240 @@ nextflow_pipeline {
             assert !new File("$outputDir/dragen/lib_a/lib_a.methyl_metrics.csv").exists()
             assert !new File("$outputDir/dragen/lib_a/lib_a.bam").exists()
             assert !new File("$outputDir/conversion").exists()
+        }
+    }
+
+    test("a column the pipeline does not read") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    ['lib_a', fastq("$projectDir", 'inline_R1'), fastq("$projectDir", 'inline_R2'), 'p1', 'tumor'],
+                ], 'sample,fastq_1,fastq_2,patient,status')
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('The samplesheet has columns this pipeline does not read: patient, status. It reads sample, fastq_1, fastq_2, normal and genome.')
+        }
+    }
+
+    test("a misspelt normal header") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 'lib_a', 'inline', ''),
+                ], 'sample,fastq_1,fastq_2,Normal')
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('The samplesheet has columns this pipeline does not read: Normal.')
+        }
+    }
+
+    test("a spreadsheet's line endings and spaces are accepted") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 't1', 'inline', 'n1'),
+                    pairRow("$projectDir", 'n1', 'random', ''),
+                ], 'sample,fastq_1,fastq_2, normal ')
+            def sheet = new File(samplesheet)
+            sheet.text = sheet.text.replace('\n', '\r\n')
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            assert workflow.success
+            // nf-test runs Nextflow with -quiet, so log.info reaches the Nextflow log and not stdout
+            def nextflow_log = new File("$launchDir/meta/nextflow.log").text
+            assert nextflow_log.contains('Tumor-normal pairs: 1; single libraries: 0')
+        }
+    }
+
+    test("a normal that is not in the samplesheet") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 't1', 'inline', 'nX'),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('t1: its normal \'nX\' is not a sample in the samplesheet.')
+        }
+    }
+
+    test("lanes that disagree on normal") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 't1', 'inline', 'n1'),
+                    pairRow("$projectDir", 't1', 'header', ''),
+                    pairRow("$projectDir", 'n1', 'random', ''),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('t1: its rows disagree on normal.')
+        }
+    }
+
+    test("a sample that names itself") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 't1', 'inline', 't1'),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('t1: a sample cannot be its own normal.')
+        }
+    }
+
+    test("a normal with a normal of its own") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 't1', 'inline', 'n1'),
+                    pairRow("$projectDir", 'n1', 'header', 'n2'),
+                    pairRow("$projectDir", 'n2', 'random', ''),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('n1: it is the normal of t1, so it cannot name a normal of its own.')
+        }
+    }
+
+    test("two tumors with one normal") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 't1', 'inline', 'n1'),
+                    pairRow("$projectDir", 't2', 'header', 'n1'),
+                    pairRow("$projectDir", 'n1', 'random', ''),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('n1: more than one tumor names it as normal (t1, t2); a normal can serve one tumor.')
+        }
+    }
+
+    test("a sample named like a pair") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 't1', 'inline', 'n1'),
+                    pairRow("$projectDir", 'n1', 'header', ''),
+                    pairRow("$projectDir", 't1_vs_n1', 'random', ''),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('t1_vs_n1: this is also the name of the pair t1 and n1; rename the sample.')
+        }
+    }
+
+    test("pairs are listed at start-up") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 't1', 'inline', 'n1'),
+                    pairRow("$projectDir", 'n1', 'random', ''),
+                    pairRow("$projectDir", 'lib_b', 'header', ''),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            // nf-test runs Nextflow with -quiet, so log.info reaches the Nextflow log and not stdout
+            def nextflow_log = new File("$launchDir/meta/nextflow.log").text
+            assert workflow.success
+            assert nextflow_log.contains('Tumor-normal pairs: 1; single libraries: 1')
+            assert nextflow_log.contains('  t1 (tumor) with n1 (normal)')
         }
     }
 }

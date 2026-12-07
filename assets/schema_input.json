@@ -13,6 +13,12 @@
                 "errorMessage": "Sample name must not start with '-' or '.', must be provided and may contain only letters, digits, '.', '_' and '-', because it becomes a file prefix",
                 "meta": ["id"]
             },
+            "normal": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*$",
+                "errorMessage": "The normal must be the name of another sample in the samplesheet, so it follows the rules for sample names: it must not start with '-' or '.' and may contain only letters, digits, '.', '_' and '-'",
+                "meta": ["normal"]
+            },
             "fastq_1": {
                 "type": "string",
                 "format": "file-path",

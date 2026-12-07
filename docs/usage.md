@@ -132,13 +132,13 @@ Never put the key on a command line: not on the launcher's, not in `ext.args`, a
 
 ## Samplesheet
 
-The samplesheet is a CSV file with a header row and three columns:
+The samplesheet is a CSV file with a header row. Three columns are required and `normal` is optional:
 
 ```csv title="samplesheet.csv"
-sample,fastq_1,fastq_2
-LIB_A,/path/to/LIB_A_S1_L001_R1_001.fastq.gz,/path/to/LIB_A_S1_L001_R2_001.fastq.gz
-LIB_A,/path/to/LIB_A_S1_L002_R1_001.fastq.gz,/path/to/LIB_A_S1_L002_R2_001.fastq.gz
-LIB_B,/path/to/LIB_B_S2_L001_R1_001.fastq.gz,/path/to/LIB_B_S2_L001_R2_001.fastq.gz
+sample,fastq_1,fastq_2,normal
+PM2083_Z1_Case_5-base,/.../Z1_R1.fastq.gz,/.../Z1_R2.fastq.gz,PM2083_BUF1_Ctrl_5-base
+PM2083_BUF1_Ctrl_5-base,/.../BUF1_R1.fastq.gz,/.../BUF1_R2.fastq.gz,
+PM2083_cfP1-cfP2_cfDNA_5-base,/.../cf_R1.fastq.gz,/.../cf_R2.fastq.gz,
 ```
 
 | Column    | Description                                                                                                                                                                                        |
@@ -146,8 +146,34 @@ LIB_B,/path/to/LIB_B_S2_L001_R1_001.fastq.gz,/path/to/LIB_B_S2_L001_R2_001.fastq
 | `sample`  | Library name. It becomes a file prefix, so it may hold only letters, digits, `.`, `_` and `-`, and may not start with `.` or `-`. `pooled` is reserved for the pooled row of the conversion table. |
 | `fastq_1` | Path to the gzipped read 1 FASTQ (`.fastq.gz` or `.fq.gz`), with no spaces. The file must exist.                                                                                                   |
 | `fastq_2` | Path to the gzipped read 2 FASTQ, with the same rules. Both reads are required; single-end data is not accepted.                                                                                   |
+| `normal`  | Optional. The `sample` name of the normal for this library, which then becomes a tumor. Leave it empty for a library that is not part of a pair. The column may be left out of the file altogether. It follows the same naming rules as `sample`. |
 
-Rows that share a `sample` are lanes of one library. They go to one DRAGEN run, as lanes 1, 2 and so on in samplesheet order, and give one set of results. Libraries with more than one lane have been run only against the test stand-in for DRAGEN, not on a real DRAGEN; every library of the acceptance run had one lane. Other columns, such as an empty `genome` column, are ignored. Each FASTQ may appear only once in the whole samplesheet, because a file listed under two libraries would be metered twice; the run stops at start-up if one repeats, and a symlink to a listed file counts as that file.
+Rows that share a `sample` are lanes of one library. They go to one DRAGEN run, as lanes 1, 2 and so on in samplesheet order, and give one set of results. Libraries with more than one lane have been run only against the test stand-in for DRAGEN, not on a real DRAGEN; every library of the acceptance run had one lane. Each FASTQ may appear only once in the whole samplesheet, because a file listed under two libraries would be metered twice; the run stops at start-up if one repeats, and a symlink to a listed file counts as that file.
+
+The example above names one pair: `PM2083_Z1_Case_5-base` is the tumor and `PM2083_BUF1_Ctrl_5-base` is its normal. The third library is in no pair. Naming a pair in the samplesheet does not yet change what runs: every library is still run on its own.
+
+A header is compared after spaces around a name and a trailing carriage return are removed, so a file saved from a spreadsheet with Windows line endings is read as it is. The columns the pipeline reads are `sample`, `fastq_1`, `fastq_2`, `normal` and `genome`; `genome` may be empty and is not used. A column the pipeline does not read stops the run, so a misspelt `normal` header, or a `patient` or `status` column, cannot make a pair run as two single libraries without anyone noticing.
+
+The run also stops at start-up, before any task, with a message that names the sample, when:
+
+- the samplesheet has a column the pipeline does not read: `The samplesheet has columns this pipeline does not read: <names>. It reads sample, fastq_1, fastq_2, normal and genome.`
+- a `normal` names a sample that is not in the samplesheet;
+- the lanes of one sample disagree on `normal`;
+- a sample names itself as its normal;
+- a sample that is named as a normal has a `normal` of its own;
+- two tumors name the same normal, because that normal would be processed, metered and published twice;
+- a sample is named like a pair. A pair is called `<tumor>_vs_<normal>`, and no sample may have that name.
+
+When more than one of these applies, the first in this list is reported.
+
+Before any task starts, the pipeline logs how many pairs and how many single libraries it read, then each pair by name, so a wrong pairing is visible before anything is metered:
+
+```
+Tumor-normal pairs: 1; single libraries: 1
+  PM2083_Z1_Case_5-base (tumor) with PM2083_BUF1_Ctrl_5-base (normal)
+```
+
+Check these lines before a metered run. Single libraries are the libraries that are in no pair.
 
 ## Reference
 
