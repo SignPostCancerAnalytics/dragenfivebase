@@ -31,20 +31,20 @@ Only an explicit `false` (in any case, so `FALSE` too) starts a real run. Any ot
 
 The pipeline adds `--metering-preview` to the DRAGEN command itself, as DRAGEN's first argument; it is not part of the DRAGEN recipe in `ext.args`. A config that sets `ext.args` for `DRAGEN_FIVEBASE` replaces the whole recipe, including `--methylation-baseq-threshold`, so start from the recipe in `conf/modules.config` and add to it, on one line. The recipe may hold only DRAGEN options: one that contains a newline, a carriage return, `#`, `;`, `|`, `&`, a backtick or `$(`, or `--metering-preview` itself, is refused before DRAGEN starts. So such a config cannot turn a dry run into a real run.
 
-After a dry run, check that it exited cleanly and that DRAGEN accepted every library. Each library's `dragen/<sample>/dragen_run_*.log` in the output directory should hold `This run will be metered as a 5-Base product.` and `Dry run requested: skipping run, no metering record emitted.` These commands list every log that lacks either line, so both must print nothing:
+After a dry run, check that it exited cleanly and that DRAGEN accepted every library and every pair. The DRAGEN log of each single library, `dragen/<sample>/dragen_run_*.log`, and of each tumor-normal pair, `dragen/<tumor>_vs_<normal>/dragen_run_*.log`, should hold `This run will be metered as a 5-Base product.` and `Dry run requested: skipping run, no metering record emitted.` These commands list every log, of single libraries and pairs alike, that lacks either line, so both must print nothing:
 
 ```bash
 grep -L 'This run will be metered as a 5-Base product' OUTDIR/dragen/*/dragen_run_*.log
 grep -L 'Dry run requested' OUTDIR/dragen/*/dragen_run_*.log
 ```
 
-Also check that there is one `dragen/<sample>/` directory for each library in the samplesheet. Only then start the real run. The size of the real run's charge comes from its input bases, as the next section explains.
+Also check that there is one `dragen/<sample>/` directory for each single library and one `dragen/<tumor>_vs_<normal>/` directory for each pair in the samplesheet; a dry run writes no directory for a library of a pair. Only then start the real run. The size of the real run's charge comes from its input bases, as the next section explains.
 
 ### What a real run costs
 
 Illumina meters 5-Base usage in bases. In the first measured run, a library of 210,000 read pairs was metered at 63,495,802 bases, which equals its input bases, so expect a library to be metered for its input bases. The 35 libraries of the test pool were metered for 823,078,954 bases in total. Illumina's price list does not give the rate per gigabase, so this document cannot turn usage into a price.
 
-Each finished library writes its metered usage to `dragen/<sample>/Software_run_*_usage.txt`.
+Each finished single library writes its metered usage to `dragen/<sample>/Software_run_*_usage.txt`, and each finished pair writes one usage file, covering both of its libraries, to `dragen/<tumor>_vs_<normal>/Software_run_*_usage.txt`.
 
 ### When a DRAGEN task fails
 
@@ -58,10 +58,10 @@ The cache is lost, and every library runs again and is metered again (823,078,95
 
 - the run starts in a new `LAUNCH_DIR`;
 - the checkout is moved or cloned again, even with no change to its files;
-- the DRAGEN recipe changes (the arguments in `conf/modules.config`, `--methylation_baseq_threshold` or the DRAGEN module), or the reference;
+- the DRAGEN recipe changes (the arguments in `conf/modules.config`, `--methylation_baseq_threshold` or the DRAGEN module), or the reference; for pairs, so does `--dragen_vc_systematic_noise`;
 - the CPUs a DRAGEN task gets change, because DRAGEN's `--num-threads` is the task's CPU count.
 
-Changing a library's FASTQs, their lane order or its sample name reruns that library.
+Changing a library's FASTQs, their lane order or its sample name reruns that library. Naming a normal for a library, or removing one, reruns both libraries, as a pair or on their own.
 
 Before you relaunch after a failure, look in the work directory of each failed DRAGEN task; `nextflow.out` and `.nextflow.log` give its path. A `Software_run_*_usage.txt` there means DRAGEN finished that library and it was metered.
 
@@ -84,12 +84,13 @@ If the last call is refused too, the task fails and the run stops as before. The
 1. Wait until the failed run has fully ended. Other DRAGEN tasks keep running after a failure and are metered as they finish; `kill -0 $(cat LAUNCH_DIR/.nextflow.pid)` fails once Nextflow has exited.
 2. Confirm that the refused task was not metered: its work directory has no `Software_run_*_usage.txt`. If in doubt, check Illumina's usage reporting.
 3. Run the same launcher command again, with the same `LAUNCH_DIR`, as described above.
-4. When the relaunch has finished, check that there is exactly one usage file per library. This prints nothing when every library has exactly one:
+4. When the relaunch has finished, check that there is exactly one usage file per single library and per pair. A library of a pair has no DRAGEN log or usage file of its own, so the loop skips it. This prints nothing when every single library and every pair has exactly one:
 
    ```bash
-   for library in OUTDIR/dragen/*/; do
-       count=$(ls "$library"Software_run_*_usage.txt 2>/dev/null | wc -l)
-       [ "$count" -eq 1 ] || echo "$library: $count usage files"
+   for run in OUTDIR/dragen/*/; do
+       ls "$run"dragen_run_*.log >/dev/null 2>&1 || continue
+       count=$(ls "$run"Software_run_*_usage.txt 2>/dev/null | wc -l)
+       [ "$count" -eq 1 ] || echo "$run: $count usage files"
    done
    ```
 
@@ -150,7 +151,7 @@ PM2083_cfP1-cfP2_cfDNA_5-base,/.../cf_R1.fastq.gz,/.../cf_R2.fastq.gz,
 
 Rows that share a `sample` are lanes of one library. They go to one DRAGEN run, as lanes 1, 2 and so on in samplesheet order, and give one set of results. Libraries with more than one lane have been run only against the test stand-in for DRAGEN, not on a real DRAGEN; every library of the acceptance run had one lane. Each FASTQ may appear only once in the whole samplesheet, because a file listed under two libraries would be metered twice; the run stops at start-up if one repeats, and a symlink to a listed file counts as that file.
 
-The example above names one pair: `PM2083_Z1_Case_5-base` is the tumor and `PM2083_BUF1_Ctrl_5-base` is its normal. The third library is in no pair. Naming a pair in the samplesheet does not yet change what runs: every library is still run on its own.
+The example above names one pair: `PM2083_Z1_Case_5-base` is the tumor and `PM2083_BUF1_Ctrl_5-base` is its normal. The third library is in no pair and runs on its own. The pair runs as one DRAGEN job, as the next section describes.
 
 A header is compared after spaces around a name and a trailing carriage return are removed, so a file saved from a spreadsheet with Windows line endings is read as it is. The columns the pipeline reads are `sample`, `fastq_1`, `fastq_2`, `normal` and `genome`; `genome` may be empty and is not used. A column the pipeline does not read stops the run, so a misspelt `normal` header, or a `patient` or `status` column, cannot make a pair run as two single libraries without anyone noticing.
 
@@ -174,6 +175,16 @@ Tumor-normal pairs: 1; single libraries: 1
 ```
 
 Check these lines before a metered run. Single libraries are the libraries that are in no pair.
+
+## Tumor-normal pairs
+
+A tumor and its normal run as one DRAGEN job, in place of the two jobs they would get on their own. Neither library of a pair runs on its own as well, so each is metered once, in the pair's job.
+
+- The job gets the 5-base recipe of a single library, with the tumor's lanes in one fastq list and the normal's in another. On top of it the pair adds DRAGEN's somatic callers: `--enable-variant-caller true`, `--enable-sv true`, `--enable-cnv true` and `--cnv-use-somatic-vc-baf true`. This is Illumina's 4.6 "5 Base DNA Somatic Tumor-Normal Solid WGS" recipe without its optional lines. The callers are the `ext.args2` of `DRAGEN_FIVEBASE_TUMORNORMAL` in `conf/modules.config`.
+- After the job, a separate step that is not metered sorts its files into `dragen/<tumor>/`, `dragen/<normal>/` and `dragen/<tumor>_vs_<normal>/`; see [output](output.md). Each library still gets its own `methyl_metrics.csv` and its own row in the conversion table.
+- The two libraries of a pair must have the same UMI layout, because one set of trimming options serves both. A pair whose libraries differ stops the run before any DRAGEN job starts, single libraries included: `<tumor> and <normal>: a pair needs one UMI layout, but <tumor> is inline and <normal> is header.` A `header` pair gets the `header` warning under the pair's name as well as under each library's.
+- `--dragen_vc_systematic_noise` takes the path of a systematic-noise file for the small-variant caller and adds `--vc-systematic-noise <path>` to every pair's job. Illumina recommends one for tumor-normal runs. It is unset by default; when it is unset and the samplesheet has a pair, the pipeline logs once: `No --dragen_vc_systematic_noise file was given. Illumina recommends one for tumor-normal runs.`
+- A pair that fails is one task. When the run is relaunched, the pair's job runs again in full, and both of its libraries are metered again; a finished pair is taken from the cache like a finished single library.
 
 ## Reference
 
@@ -216,6 +227,7 @@ The full list, with defaults, is in `nextflow_schema.json`; `--help` prints it. 
 | `--dragen_metering_preview`                              | `false`    | Dry run unless it is `false`; see above.                                                                         |
 | `--dragen_max_forks`                                     | 4          | Most DRAGEN tasks running at once. Set it on the command line or in a `-params-file`, not in a `-c` config file. |
 | `--methylation_baseq_threshold`                          | 30         | Lowest base quality a cytosine call needs to count in the methylation reports.                                   |
+| `--dragen_vc_systematic_noise`                           | unset      | Systematic-noise file for the small-variant caller in tumor-normal runs; Illumina recommends one.                |
 | `--expected_efficiency_min`, `--expected_efficiency_max` | 94.7, 96.4 | Expected range, in percent, of the conversion efficiency; see [output](output.md).                               |
 | `--expected_off_target_min`, `--expected_off_target_max` | 0.4, 0.9   | Expected range, in percent, of the off-target conversion.                                                        |
 | `--conversion_min_observations`                          | 100        | Fewest cytosine observations a spike-in needs before its rate is compared with the expected range.               |

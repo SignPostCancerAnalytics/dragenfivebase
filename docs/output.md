@@ -4,17 +4,22 @@ The result to read first is `conversion/conversion_efficiency.tsv`: one row per 
 
 ```
 results/
-  dragen/<sample>/            BAM, cytosine reports, M-bias, metrics, usage, log, replay
+  dragen/<sample>/               a single library: BAM, cytosine reports, M-bias, metrics, usage, log, replay
+  dragen/<tumor>/                the tumor's alignments, cytosine reports, M-bias reports, methyl_metrics
+  dragen/<normal>/               the same for the normal
+  dragen/<tumor>_vs_<normal>/    calls, pair metrics, usage, log, replay
   conversion/conversion_efficiency.tsv
   multiqc/
   pipeline_info/
 ```
 
-A dry run (`--dragen_metering_preview`) stops after DRAGEN, so it writes no BAM, no conversion table and no MultiQC report. Each `dragen/<sample>/` then holds the DRAGEN log, `dragen_run_*.log`.
+A single library is one in no tumor-normal pair. A pair runs as one DRAGEN job, and its files are then sorted into the tumor's directory, the normal's directory and the pair's directory.
+
+A dry run (`--dragen_metering_preview`) stops after DRAGEN, so it writes no BAM, no conversion table and no MultiQC report, and sorts no pair. Each `dragen/<sample>/` of a single library and each `dragen/<tumor>_vs_<normal>/` of a pair then holds the DRAGEN log, `dragen_run_*.log`; a paired library has no directory of its own.
 
 ## `dragen/<sample>/`
 
-One directory per library, holding what DRAGEN wrote:
+One directory per single library, holding what DRAGEN wrote:
 
 | File                                                                   | Content                                                                                                                                                                                                         |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,9 +32,38 @@ One directory per library, holding what DRAGEN wrote:
 | `dragen_run_*.log`                                                     | The DRAGEN log; in a dry run, whether the licence, reference and arguments were accepted, and the product the run would be metered as. A library can have more than one when the task retried a licence refusal |
 | `<sample>-replay.json`                                                 | DRAGEN's record of the options it ran with                                                                                                                                                                      |
 
+## `dragen/<tumor>/` and `dragen/<normal>/`
+
+One directory for each library of a pair, holding that library's files from the pair's DRAGEN job, named as a single library's are:
+
+| File                               | Content                                                                                                                                       |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<sample>.bam`, `<sample>.bam.bai` | Sorted, duplicate-marked alignments of this library and their index                                                                           |
+| `<sample>*CX_report.txt.gz`        | Cytosine reports                                                                                                                              |
+| `<sample>*M-bias.txt`              | M-bias reports                                                                                                                                |
+| `<sample>.methyl_metrics.csv`      | This library's rows of the pair's methylation metrics, with the role taken out of the section names, so it reads like a single library's file |
+
+DRAGEN names the tumor's files with `_tumor`; they are renamed to the tumor's name. Before anything is renamed, the pipeline checks that the pair's `TUMOR` rows name the tumor's read groups and its `NORMAL` rows the normal's, and stops if they do not.
+
+A paired library has no usage file, no DRAGEN log and no replay file in its own directory. They are in the pair's directory, `dragen/<tumor>_vs_<normal>/`.
+
+## `dragen/<tumor>_vs_<normal>/`
+
+One directory per pair, holding everything DRAGEN wrote once for the pair, named as DRAGEN named it:
+
+| File                                       | Content                                                                                                        |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `<tumor>_vs_<normal>.*vcf.gz` and indexes  | Small-variant, structural-variant and copy-number calls                                                        |
+| `<tumor>_vs_<normal>.*.csv`, other metrics | The pair's metrics, such as mapping, variant-calling and coverage metrics, and the pair's `methyl_metrics.csv` |
+| `Software_run_*_usage.txt`                 | The 5-Base usage the pair was metered for. It covers both libraries: the pair is metered once, as one job      |
+| `dragen_run_*.log`                         | The DRAGEN log of the pair's job                                                                               |
+| `<tumor>_vs_<normal>-replay.json`          | DRAGEN's record of the options it ran with                                                                     |
+
+The pair's `*.mapping_metrics.csv` also goes into the MultiQC report.
+
 ## `conversion/conversion_efficiency.tsv`
 
-A tab-separated table built from the `METHYL QC` rows of each `<sample>.methyl_metrics.csv`. Library rows are sorted by name, and the last row, named `pooled`, sums the counts over every library in the samplesheet. For a run of small libraries, such as a nano run, read the pooled row: one small library holds few spike-in reads, so its intervals are wide.
+A tab-separated table built from the `METHYL QC` rows of each `<sample>.methyl_metrics.csv`, one per library, whether the library ran alone or in a pair. Library rows are sorted by name, and the last row, named `pooled`, sums the counts over every library in the samplesheet. For a run of small libraries, such as a nano run, read the pooled row: one small library holds few spike-in reads, so its intervals are wide.
 
 The table reports three rates, each in percent: the number of cytosines DRAGEN called methylated, divided by the methylated and unmethylated calls together.
 

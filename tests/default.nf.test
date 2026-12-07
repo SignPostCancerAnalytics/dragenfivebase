@@ -30,6 +30,48 @@ def pairRow = { String projectDir, String sample, String reads, String normal ->
 
 def normalHeader = 'sample,fastq_1,fastq_2,normal'
 
+// A copy of a fixture pair under <directory>, renamed so it differs from the fixture
+// when both are staged into one task directory
+def copiedRow = { String projectDir, String directory, String sample, String reads, String normal ->
+    new File(directory).mkdirs()
+    def copies = ['R1', 'R2'].collect { mate ->
+        def copy = new File(directory, "${reads}_lane2_${mate}.fastq.gz")
+        java.nio.file.Files.copy(
+            new File(fastq(projectDir, "${reads}_${mate}")).toPath(),
+            copy.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING
+        )
+        copy.path
+    }
+    return [sample, copies[0], copies[1], normal]
+}
+
+// Tumor t1 on the inline fixture and a copy of it, normal n1 on the header fixture and a copy of it
+def twoLanePairRows = { String projectDir, String launchDir ->
+    def lane2 = "${launchDir}/input/lane2".toString()
+    return [
+        pairRow(projectDir, 't1', 'inline', 'n1'),
+        copiedRow(projectDir, lane2, 't1', 'inline', 'n1'),
+        pairRow(projectDir, 'n1', 'header', ''),
+        copiedRow(projectDir, lane2, 'n1', 'header', ''),
+    ]
+}
+
+// A pair beside a single library: t1 inline with normal n1 random, and lib_b header
+def pairAndSingleRows = { String projectDir ->
+    return [
+        pairRow(projectDir, 't1', 'inline', 'n1'),
+        pairRow(projectDir, 'n1', 'random', ''),
+        pairRow(projectDir, 'lib_b', 'header', ''),
+    ]
+}
+
+// The process a traced task ran, without its tag
+def processOf = { task -> task.name.replaceAll(/ \(.*\)$/, '') }
+
+// A task of a DRAGEN process; the full name always holds the workflow's name, DRAGENFIVEBASE
+def isDragenTask = { task -> processOf(task).tokenize(':')[-1].contains('DRAGEN') }
+
 nextflow_pipeline {
 
     name "Test pipeline"
@@ -631,6 +673,166 @@ nextflow_pipeline {
             assert workflow.success
             assert nextflow_log.contains('Tumor-normal pairs: 1; single libraries: 1')
             assert nextflow_log.contains('  t1 (tumor) with n1 (normal)')
+        }
+    }
+
+    test("a pair with two lanes each") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", twoLanePairRows("$projectDir", "$launchDir"), normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def processes = workflow.trace.tasks().collect { task -> processOf(task) }
+            assert workflow.success
+            assert processes.count { name -> name.endsWith(':DRAGEN_FIVEBASE_TUMORNORMAL') } == 1
+            assert processes.count { name -> name.endsWith(':DRAGEN_FIVEBASE') } == 0
+            // nf-test runs Nextflow with -quiet, so log lines reach the Nextflow log and not stdout
+            def nextflow_log = new File("$launchDir/meta/nextflow.log").text
+            assert nextflow_log.contains('Tumor-normal pairs: 1; single libraries: 0')
+        }
+    }
+
+    test("a pair and a single library") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", pairAndSingleRows("$projectDir"), normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def stable_path = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            def stable_content = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            def stable_names = stable_path.collect { entry -> entry.toString() }
+            def succeeded = workflow.trace.succeeded().collect { task -> processOf(task) }
+            assert workflow.success
+            assert succeeded.count { name -> name.endsWith(':DRAGEN_FIVEBASE_TUMORNORMAL') } == 1
+            assert succeeded.count { name -> name.endsWith(':DRAGEN_FIVEBASE') } == 1
+            assert succeeded.count { name -> name.endsWith(':DRAGEN_TUMORNORMAL_SORT') } == 1
+            [
+                'dragen/t1/t1.methyl_metrics.csv',
+                'dragen/n1/n1.methyl_metrics.csv',
+                'dragen/t1_vs_n1/dragen_run_stub.log',
+                'dragen/lib_b/lib_b.methyl_metrics.csv',
+                'conversion/conversion_efficiency.tsv',
+                'multiqc/multiqc_report.html',
+            ].each { expected -> assert stable_names.contains(expected) }
+            assert !stable_names.contains('dragen/t1/dragen_run_stub.log')
+            def nextflow_log = new File("$launchDir/meta/nextflow.log").text
+            assert nextflow_log.contains('No --dragen_vc_systematic_noise file was given. Illumina recommends one for tumor-normal runs.')
+            assertAll(
+                { assert snapshot(
+                    stable_path,
+                    stable_content
+                ).match() }
+            )
+        }
+    }
+
+    test("a dry run with a pair") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", pairAndSingleRows("$projectDir"), normalHeader)
+            params {
+                input                   = samplesheet
+                outdir                  = "$outputDir"
+                dragen_metering_preview = true
+            }
+        }
+
+        then {
+            def processes = workflow.trace.tasks().collect { task -> processOf(task) }
+            assert workflow.success
+            [':DRAGEN_TUMORNORMAL_SORT', ':CONVERSION_SUMMARY', ':MULTIQC'].each { step ->
+                assert !processes.any { name -> name.endsWith(step) }
+            }
+            assert new File("$outputDir/dragen/t1_vs_n1/dragen_run_stub.log").exists()
+            assert new File("$outputDir/dragen/lib_b/dragen_run_stub.log").exists()
+            def usage_files = []
+            new File("$outputDir").eachFileRecurse { file ->
+                if (file.name ==~ /Software_run_.*_usage\.txt/) {
+                    usage_files << file.path
+                }
+            }
+            assert usage_files == []
+            assert !new File("$outputDir/conversion").exists()
+        }
+    }
+
+    test("a pair with two UMI layouts") {
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 't1', 'inline', 'n1'),
+                    pairRow("$projectDir", 'n1', 'header', ''),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert !workflow.trace.tasks().any { task -> isDragenTask(task) }
+            assert output.contains('a pair needs one UMI layout, but t1 is inline and n1 is header')
+        }
+    }
+
+    test("a mixed pair beside a single library starts no DRAGEN task") {
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 't1', 'inline', 'n1'),
+                    pairRow("$projectDir", 'n1', 'header', ''),
+                    // a copy, since the random fixture fails its own layout check outside -stub
+                    copiedRow("$projectDir", "$launchDir/input/lane2", 'lib_b', 'inline', ''),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert !workflow.trace.tasks().any { task -> isDragenTask(task) }
+            assert output.contains('a pair needs one UMI layout, but t1 is inline and n1 is header')
+        }
+    }
+
+    test("a noise file silences the reminder") {
+
+        options "-stub"
+
+        when {
+            def samplesheet = writeSamplesheet("$launchDir/input", twoLanePairRows("$projectDir", "$launchDir"), normalHeader)
+            params {
+                input                      = samplesheet
+                outdir                     = "$outputDir"
+                dragen_vc_systematic_noise = "$projectDir/assets/adapter_5base.fa"
+            }
+        }
+
+        then {
+            assert workflow.success
+            def nextflow_log = new File("$launchDir/meta/nextflow.log").text
+            assert !nextflow_log.contains('No --dragen_vc_systematic_noise')
         }
     }
 }

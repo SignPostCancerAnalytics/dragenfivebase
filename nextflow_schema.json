@@ -110,6 +110,12 @@
                     "default": 30,
                     "minimum": 0,
                     "description": "Lowest base quality a cytosine call needs to count in the methylation reports."
+                },
+                "dragen_vc_systematic_noise": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "description": "Systematic-noise file for the small-variant caller in tumor-normal runs; Illumina recommends one."
                 }
             }
         },

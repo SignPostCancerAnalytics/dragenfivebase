@@ -29,14 +29,25 @@ workflow SIGNPOSTCANCERANALYTICS_DRAGENFIVEBASE {
 
     take:
     samplesheet // channel: samplesheet read in from --input
+    pairs       // channel: [ tumor, normal ], one item per tumor-normal pair
 
     main:
+
+    //
+    // Illumina recommends a systematic-noise file for tumor-normal runs: say so once
+    //
+    if (!params.dragen_vc_systematic_noise) {
+        pairs.first().subscribe { _pair ->
+            log.warn "No --dragen_vc_systematic_noise file was given. Illumina recommends one for tumor-normal runs."
+        }
+    }
 
     //
     // WORKFLOW: Run pipeline
     //
     DRAGENFIVEBASE (
         samplesheet,
+        pairs,
         params.dragen_index,
         "${projectDir}/assets/adapter_5base.fa",
         params.dragen_metering_preview.toString().toLowerCase() != 'false',
@@ -77,7 +88,8 @@ workflow {
     // WORKFLOW: Run main workflow
     //
     SIGNPOSTCANCERANALYTICS_DRAGENFIVEBASE (
-        PIPELINE_INITIALISATION.out.samplesheet
+        PIPELINE_INITIALISATION.out.samplesheet,
+        PIPELINE_INITIALISATION.out.pairs
     )
     //
     // SUBWORKFLOW: Run completion tasks

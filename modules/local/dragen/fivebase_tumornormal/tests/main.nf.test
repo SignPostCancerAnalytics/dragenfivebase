@@ -394,4 +394,38 @@ nextflow_process {
             assert process.trace.tasks().size() == 0
         }
     }
+
+    test("the noise file reaches the command line") {
+
+        when {
+            params {
+                dragen_home                = "$projectDir/tests/fake_dragen"
+                dragen_vc_systematic_noise = "$projectDir/assets/adapter_5base.fa"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 't1_vs_n1', tumor: 't1', normal: 'n1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/random_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/random_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def log = path(process.out.log[0][1]).text
+            assert log.contains("--vc-systematic-noise ${projectDir}/assets/adapter_5base.fa")
+        }
+    }
 }

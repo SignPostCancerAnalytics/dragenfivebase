@@ -1,4 +1,61 @@
 {
+    "a pair and a single library": {
+        "content": [
+            [
+                "conversion",
+                "conversion/conversion_efficiency.tsv",
+                "dragen",
+                "dragen/lib_b",
+                "dragen/lib_b/Software_run_stub_usage.txt",
+                "dragen/lib_b/dragen_run_stub.log",
+                "dragen/lib_b/lib_b-replay.json",
+                "dragen/lib_b/lib_b.CX_report.txt.gz",
+                "dragen/lib_b/lib_b.M-bias.txt",
+                "dragen/lib_b/lib_b.bam",
+                "dragen/lib_b/lib_b.bam.bai",
+                "dragen/lib_b/lib_b.mapping_metrics.csv",
+                "dragen/lib_b/lib_b.methyl_metrics.csv",
+                "dragen/n1",
+                "dragen/n1/n1.methyl_metrics.csv",
+                "dragen/t1",
+                "dragen/t1/t1.methyl_metrics.csv",
+                "dragen/t1_vs_n1",
+                "dragen/t1_vs_n1/dragen_run_stub.log",
+                "dragen/t1_vs_n1/t1_vs_n1.stub",
+                "multiqc",
+                "multiqc/multiqc_data",
+                "multiqc/multiqc_data/.stub",
+                "multiqc/multiqc_plots",
+                "multiqc/multiqc_plots/.stub",
+                "multiqc/multiqc_report.html",
+                "pipeline_info",
+                "pipeline_info/dragenfivebase_software_mqc_versions.yml"
+            ],
+            [
+                "conversion_efficiency.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "Software_run_stub_usage.txt:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "dragen_run_stub.log:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "lib_b-replay.json:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "lib_b.CX_report.txt.gz:md5,68b329da9893e34099c7d8ad5cb9c940",
+                "lib_b.M-bias.txt:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "lib_b.bam:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "lib_b.bam.bai:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "lib_b.mapping_metrics.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "lib_b.methyl_metrics.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "n1.methyl_metrics.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "t1.methyl_metrics.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "dragen_run_stub.log:md5,d41d8cd98f00b204e9800998ecf8427e",
+                "t1_vs_n1.stub:md5,d41d8cd98f00b204e9800998ecf8427e",
+                ".stub:md5,d41d8cd98f00b204e9800998ecf8427e",
+                ".stub:md5,d41d8cd98f00b204e9800998ecf8427e"
+            ]
+        ],
+        "timestamp": "2026-12-07T16:13:10.135479",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.04.7"
+        }
+    },
     "two libraries": {
         "content": [
             [

@@ -5,7 +5,7 @@
 **SignPostCancerAnalytics/dragenfivebase** runs Illumina DRAGEN 4.6.2 in software mode on 5-base sequencing libraries, through Slurm on the WCM cluster cayuga. It takes paired-end FASTQs and, for each library:
 
 1. Reads the start of every FASTQ to find whether the UMIs are inline or in the read names, and stops if it cannot tell.
-2. Runs DRAGEN once to align, sort, mark duplicates and call methylation against Illumina's hg38 v6 pangenome reference, trimming inline UMIs when present.
+2. Runs DRAGEN once to align, sort, mark duplicates and call methylation against Illumina's hg38 v6 pangenome reference, trimming inline UMIs when present. A tumor and the normal the samplesheet names for it run as one DRAGEN job instead, which also calls somatic small variants, structural variants and copy number.
 3. Computes the conversion efficiency and off-target conversion from the pUC19 and lambda spike-ins, with 95% intervals and flags. The table also has a row pooled over the whole run.
 4. Collects the DRAGEN metrics and the conversion table in a [MultiQC](https://seqera.io/multiqc/) report.
 

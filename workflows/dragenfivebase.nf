@@ -4,7 +4,9 @@
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
 include { FASTQ_UMI_LAYOUT       } from '../modules/local/fastq_umi_layout/main'
-include { DRAGEN_FIVEBASE        } from '../modules/local/dragen/fivebase/main'
+include { DRAGEN_FIVEBASE             } from '../modules/local/dragen/fivebase/main'
+include { DRAGEN_FIVEBASE_TUMORNORMAL } from '../modules/local/dragen/fivebase_tumornormal/main'
+include { DRAGEN_TUMORNORMAL_SORT     } from '../modules/local/dragen/tumornormal_sort/main'
 include { CONVERSION_SUMMARY     } from '../modules/local/conversion_summary/main'
 include { MULTIQC                } from '../modules/nf-core/multiqc/main'
 include { paramsSummaryMap       } from 'plugin/nf-schema'
@@ -22,6 +24,7 @@ workflow DRAGENFIVEBASE {
 
     take:
     ch_samplesheet   // channel: [ meta, [ R1, R2, R1, R2, ... ] ], one item per sample
+    ch_pairs         // channel: [ tumor, normal ], one item per tumor-normal pair
     dragen_index     //  string: DRAGEN reference directory with a methyl_cg hash table
     adapters         //  string: adapter FASTA trimmed from inline-UMI libraries
     metering_preview // boolean: run DRAGEN with --metering-preview and stop after it
@@ -43,21 +46,33 @@ workflow DRAGENFIVEBASE {
     def ch_reads = ch_samplesheet
         .join(FASTQ_UMI_LAYOUT.out.layout)
         .map { meta, reads, layout -> [ meta + [ umi_layout: layout ], reads ] }
-    ch_reads
-        .filter { meta, _reads -> meta.umi_layout == 'header' }
-        .subscribe { meta, _reads ->
+
+    //
+    // Every library's layout is known and every pair checked before any DRAGEN task
+    // is formed, so a mixed pair stops the run before a library is metered
+    //
+    def ch_runs = ch_reads.toList().map { libraries -> [ libraries ] }
+        .combine(ch_pairs.toList().map { pairs -> [ pairs ] })
+        .map { libraries, pairs -> runsOf(libraries, pairs) }
+    def ch_single_reads = ch_runs.flatMap { runs -> runs.single }
+    def ch_pair_reads = ch_runs.flatMap { runs -> runs.pairs }
+
+    // The header warning names each such library, and each such pair
+    ch_reads.map { meta, _reads -> meta }
+        .mix(ch_pair_reads.map { meta, _tumor_reads, _normal_reads -> meta })
+        .filter { meta -> meta.umi_layout == 'header' }
+        .subscribe { meta ->
             log.warn "${meta.id}: UMIs are in the read names. This path runs without UMI collapsing and has not been run on real data."
         }
 
     //
-    // MODULE: DRAGEN 5-base alignment and methylation calling (metered unless a preview)
+    // MODULE: DRAGEN 5-base alignment and methylation calling, one job per single library
+    // and one per tumor-normal pair (metered unless a preview)
     //
-    DRAGEN_FIVEBASE(
-        ch_reads,
-        file(dragen_index, checkIfExists: true),
-        file(adapters, checkIfExists: true),
-        metering_preview
-    )
+    def index_dir = file(dragen_index, checkIfExists: true)
+    def adapter_fasta = file(adapters, checkIfExists: true)
+    DRAGEN_FIVEBASE(ch_single_reads, index_dir, adapter_fasta, metering_preview)
+    DRAGEN_FIVEBASE_TUMORNORMAL(ch_pair_reads, index_dir, adapter_fasta, metering_preview)
 
     //
     // A metering preview stops here: nothing runs after DRAGEN
@@ -65,13 +80,25 @@ workflow DRAGENFIVEBASE {
     if (!metering_preview) {
 
         //
-        // MODULE: conversion efficiency table over every library
+        // MODULE: sort each pair's files into the tumor's, the normal's and the pair's.
+        // A pair with results but no usage file stops the run rather than going unsorted.
         //
-        CONVERSION_SUMMARY(
-            DRAGEN_FIVEBASE.out.methyl_metrics.map { _meta, methyl_metrics -> methyl_metrics }.collect()
+        DRAGEN_TUMORNORMAL_SORT(
+            DRAGEN_FIVEBASE_TUMORNORMAL.out.results.join(DRAGEN_FIVEBASE_TUMORNORMAL.out.usage, failOnMismatch: true)
         )
+
+        //
+        // MODULE: conversion efficiency table over every library, single or paired
+        //
+        def ch_methyl_metrics = DRAGEN_FIVEBASE.out.methyl_metrics
+            .map { _meta, methyl_metrics -> methyl_metrics }
+            .mix(DRAGEN_TUMORNORMAL_SORT.out.methyl_metrics.flatMap { _meta, tumor_metrics, normal_metrics -> [ tumor_metrics, normal_metrics ] })
+        CONVERSION_SUMMARY(ch_methyl_metrics.collect())
+        def ch_pair_mapping_metrics = DRAGEN_TUMORNORMAL_SORT.out.pair
+            .flatMap { _meta, pair_files -> [ pair_files ].flatten().findAll { pair_file -> pair_file.name.endsWith('.mapping_metrics.csv') } }
         ch_multiqc_files = ch_multiqc_files
             .mix(DRAGEN_FIVEBASE.out.metrics.map { _meta, metrics -> metrics })
+            .mix(ch_pair_mapping_metrics)
             .mix(CONVERSION_SUMMARY.out.multiqc)
 
         //
@@ -137,6 +164,36 @@ workflow DRAGENFIVEBASE {
     emit:
     multiqc_report = ch_multiqc_report // channel: /path/to/multiqc_report.html
     versions       = ch_versions       // channel: [ path(versions.yml) ]
+}
+
+/*
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    FUNCTIONS
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+*/
+
+//
+// Split the libraries, each [ meta, reads ] with its UMI layout in meta, into the DRAGEN jobs
+// they make: a library in no pair alone, as it is, and each pair as one job. Every pair is
+// checked before anything is returned. Each job holds only its own libraries, so its task
+// inputs do not change when other rows are added to the samplesheet.
+//
+def runsOf(List libraries, List pairs) {
+    def library_by_id = libraries.collectEntries { library -> [ library[0].id, library ] }
+    def pair_runs = pairs.collect { pair ->
+        def tumor = library_by_id[pair[0]]
+        def normal = library_by_id[pair[1]]
+        def tumor_layout = tumor[0].umi_layout
+        def normal_layout = normal[0].umi_layout
+        if (tumor_layout != normal_layout) {
+            error("${pair[0]} and ${pair[1]}: a pair needs one UMI layout, but ${pair[0]} is ${tumor_layout} and ${pair[1]} is ${normal_layout}.")
+        }
+        def meta = [ id: "${pair[0]}_vs_${pair[1]}".toString(), tumor: pair[0], normal: pair[1], umi_layout: tumor_layout ]
+        [ meta, tumor[1], normal[1] ]
+    }
+    def paired_ids = pairs.flatten()
+    def single_runs = libraries.findAll { library -> !(library[0].id in paired_ids) }
+    return [ single: single_runs, pairs: pair_runs ]
 }
 
 /*
