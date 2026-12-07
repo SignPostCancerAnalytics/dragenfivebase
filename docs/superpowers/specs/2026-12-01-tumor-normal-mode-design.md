@@ -243,8 +243,10 @@ and each pair by name, so a wrong pairing is visible before anything is metered.
 - **`--umi-enable false` is pinned in the shared recipe** if a free preview shows that
   DRAGEN 4.6.2 accepts it beside `--methylation-conversion illumina`. **[agent's call]**
   - Why: Illumina's pages disagree on whether collapsing can switch itself on when UMIs
-    are in the read name, no run has used such FASTQs, and DRAGEN's records do not show
-    the setting. Ashley has ruled collapsing out, so the recipe should say so.
+    are in the read name, and DRAGEN's records do not show the setting. When this was
+    written, on 1 December, no run known to this design had used such FASTQs; one had,
+    and what it shows is below. Ashley has ruled collapsing out, so the recipe should
+    say so.
   - If the preview refuses the option, it is left out, the refusal is recorded in this
     document, and the build goes on.
   - Cost: none beyond the build itself, since no earlier cache survives it (section 5).
@@ -253,17 +255,29 @@ and each pair by name, so a wrong pairing is visible before anything is metered.
     `dragen-tn-preview-umi-off-20261207-151810-718238`, board row `M6-15`). Its log holds
     the option in the command line, "This run will be metered as a 5-Base product" and
     "Dry run requested: skipping run, no metering record emitted", and it wrote no usage
-    file. A dry run checks the options and the licence only; the first real run with the
-    option is the acceptance run of section 5.
-  - **Collapsing did not run on FASTQs with UMIs in the read name, checked 2026-12-07.
-    [measured]** The run over the re-demultiplexed test pools (board row `M6-14`;
-    `.../ecms7991/processed/results-dragenfivebase-pool-demux`, 30 libraries, DRAGEN logs
-    dated 30 November) passed no UMI option. None of its 30 library directories holds a
-    `umi_metrics` file, or any file with "umi" in its name. The log of library `B1`
-    shows no read trimmer, ordinary duplicate marking (6 reads marked) and no collapsing
-    or consensus step. Each log lists about 300 settings, among them `umi-source: qname`,
-    but not `umi-enable`, `umi-library-type` or `umi-enable-methylation`; so the evidence
-    is the missing UMI output, not a recorded setting.
+    file. A dry run stops before the analysis ("skipping run"), so this shows that the
+    command line and the licence check take the option, not what it does to a run. The
+    first real run with the option is the acceptance run of section 5.
+  - **No sign of collapsing in a run on FASTQs with UMIs in the read name, checked
+    2026-12-07. [measured]** The run is the one over the test pools as demultiplexed
+    again (board row `M6-14`), with results in
+    `/athena/cayuga_0014/scratch/asd2007/sp/datasets/testpools/ecms7991/processed/results-dragenfivebase-pool-demux`.
+    Its samplesheet has 30 libraries and its DRAGEN logs are dated 30 November.
+    - The read names carry the UMIs: the first read of library `B1` is named
+      `...:1102:16438:1916:TTTGTAT+ACCAAGT`.
+    - In all 30 DRAGEN logs: no command line holds an option starting `--umi`; the
+      `read-trimmers` setting is empty (the soft trimmer `polyg` is on); no line names
+      collapsing or consensus, apart from the setting `enable-positional-collapsing:
+      false`; and the line of settings holds none of `umi-enable`, `umi-library-type`
+      and `umi-enable-methylation`.
+    - No library directory holds a `umi_metrics` file, or any file with "umi" in its
+      name.
+    - Looked at in `B1` only: its line of settings holds about 300 of them, among them
+      `umi-source: qname`, and its duplicate marking is the ordinary kind (6 reads
+      marked).
+    - What this is not: a recorded value of `umi-enable`. It is the absence of any UMI
+      step or output. Whether the 5-base UMI mode would write a `umi_metrics` file has
+      not been observed here.
 
 ### 4.5 Outputs
 
