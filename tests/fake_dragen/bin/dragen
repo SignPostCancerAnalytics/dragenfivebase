@@ -8,9 +8,10 @@
 # Pair mode, when --tumor-fastq-list is given: the log also records the tumor list,
 # and a real run writes the files a real tumor-normal run wrote (the names in
 # tests/fixtures/tumor_normal/files.txt that start with the spike's prefix, renamed
-# to this run's prefix), with the pair's methylation metrics under this run's
-# sample names, and one usage file. A pair-mode prefix that contains NO_USAGE writes
-# every result file but no usage file.
+# to this run's prefix), each holding its own file name, with the pair's methylation
+# metrics under this run's sample names, and one usage file. A pair-mode prefix that
+# contains NO_USAGE writes every result file but no usage file; one that contains
+# NO_TUMOR_BAM writes everything except <prefix>_tumor.bam.
 #
 # Prefixes that play the licence server (lines modelled on DRAGEN 4.6.2):
 #   REFUSED_ONCE           refused on the first invocation, licensed on the next
@@ -106,7 +107,13 @@ fi
 if [ -n "$tumor_fastq_list" ]; then
     while IFS= read -r name; do
         case "$name" in
-            "$pair_prefix"*) echo "fake dragen output" > "$out_dir/$prefix${name#"$pair_prefix"}" ;;
+            "$pair_prefix"*)
+                result="$prefix${name#"$pair_prefix"}"
+                if [[ "$prefix" == *NO_TUMOR_BAM* && "$result" == "${prefix}_tumor.bam" ]]; then
+                    continue
+                fi
+                printf '%s' "$result" > "$out_dir/$result"
+                ;;
         esac
     done < "$pair_files"
     case "$prefix" in

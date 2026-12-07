@@ -1,4 +1,5 @@
 process DRAGEN_TUMORNORMAL_SORT {
+    tag "${meta.id}"
     label 'process_single'
 
     conda "conda-forge::python=3.12"

@@ -413,6 +413,8 @@ nextflow_pipeline {
             ['DRAGEN_FIVEBASE_TUMORNORMAL', 'DRAGEN_FIVEBASE', 'DRAGEN_TUMORNORMAL_SORT'].each { process ->
                 assert processes.count { name -> name == process } == 1
             }
+            // the fake writes each file's own name into it, so each library's BAM shows which file it came from
+            def bam_sources = [ t1: 't1_vs_n1_tumor.bam', n1: 't1_vs_n1.bam' ]
             ['t1', 'n1'].each { library ->
                 def dir = new File("$outputDir/dragen/${library}")
                 def files = dir.listFiles().toList()
@@ -423,8 +425,7 @@ nextflow_pipeline {
                     assert names.contains("${library}${suffix}".toString())
                 }
                 assert !names.any { name -> name ==~ /dragen_run_.*\.log/ || name ==~ /Software_run_.*_usage\.txt/ }
-                // the fake writes the same text into every file, so the tumor's BAM and the normal's cannot be told apart by content
-                assert new File(dir, "${library}.bam").text == 'fake dragen output\n'
+                assert new File(dir, "${library}.bam").text == bam_sources[library]
             }
             def pair_dir = "$outputDir/dragen/t1_vs_n1"
             ['dragen_run_fake.log', 'Software_run_fake_usage.txt', 't1_vs_n1.hard-filtered.vcf.gz', 't1_vs_n1.methyl_metrics.csv'].each { name ->
@@ -982,6 +983,54 @@ nextflow_pipeline {
             assert workflow.failed
             assert workflow.trace.tasks().size() == 0
             assert output.contains("--dragen_vc_systematic_noise must be an absolute path, but got 'noise.vcf.gz'. A relative path would not be found inside the DRAGEN task.")
+        }
+    }
+
+    test("a noise file path with a space stops at start-up") {
+
+        options "-stub"
+
+        when {
+            // the file exists, so the schema's exists check passes
+            def noise_file = new File("$launchDir/noise dir/noise.vcf.gz")
+            noise_file.parentFile.mkdirs()
+            noise_file.text = ''
+            def samplesheet = writeSamplesheet("$launchDir/input", twoLibraryRows("$projectDir"))
+            params {
+                input                      = samplesheet
+                outdir                     = "$outputDir"
+                dragen_vc_systematic_noise = noise_file.path
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains("--dragen_vc_systematic_noise must not contain spaces or shell characters, but got '${launchDir}/noise dir/noise.vcf.gz'.")
+        }
+    }
+
+    test("a samplesheet with a byte-order mark stops at start-up") {
+
+        options "-stub"
+
+        when {
+            // a spreadsheet's "CSV UTF-8" starts the file with the three bytes of a UTF-8 byte-order mark
+            def samplesheet = writeSamplesheet("$launchDir/input", twoLibraryRows("$projectDir"))
+            def sheet = new File(samplesheet)
+            sheet.setText('﻿' + sheet.text, 'UTF-8')
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('The samplesheet starts with a byte-order mark. Save it as plain CSV, not "CSV UTF-8".')
         }
     }
 }

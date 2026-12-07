@@ -324,7 +324,7 @@ nextflow_process {
         }
     }
 
-    test("a real run that leaves no tumor alignments fails") {
+    test("a real run that leaves no results fails") {
 
         config "./prefix_empty.config"
 
@@ -359,6 +359,41 @@ nextflow_process {
         }
     }
 
+    test("a real run that leaves no tumor BAM fails") {
+
+        config "./prefix_no_tumor_bam.config"
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 't1_vs_n1', tumor: 't1', normal: 'n1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/random_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/random_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            // the source names every checked file; only the message names the missing one
+            assert process.errorReport.contains('ERROR: DRAGEN finished without writing a non-empty NO_TUMOR_BAM_tumor.bam')
+        }
+    }
+
     test("ext.args2 that names the preview flag is refused") {
 
         config "./ext_args2_with_preview.config"
@@ -390,7 +425,44 @@ nextflow_process {
         then {
             assert process.failed
             // Only the resolved message names the run; the echoed source holds the placeholder
-            assert process.errorReport.contains('t1_vs_n1: ext.args must not contain --metering-preview')
+            assert process.errorReport.contains('t1_vs_n1: ext.args2 must not contain --metering-preview')
+            // refused when the task is built, so DRAGEN was never invoked
+            assert process.trace.tasks().size() == 0
+        }
+    }
+
+    test("ext.args2 with shell syntax is refused before DRAGEN") {
+
+        config "./ext_args2_shell.config"
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 't1_vs_n1', tumor: 't1', normal: 'n1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/random_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/random_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = false
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            // Only the resolved message names the run; the echoed source holds the placeholder
+            assert process.errorReport.contains("t1_vs_n1: ext.args2 must be DRAGEN options only, but it contains ';'")
             // refused when the task is built, so DRAGEN was never invoked
             assert process.trace.tasks().size() == 0
         }

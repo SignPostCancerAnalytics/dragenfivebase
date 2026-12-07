@@ -180,6 +180,9 @@ def assertKnownColumns(String samplesheet) {
     def known = ['sample', 'fastq_1', 'fastq_2', 'normal', 'genome']
     def lines = file(samplesheet).readLines()
     def header_line = lines ? lines[0] : ''
+    if (header_line.startsWith('\uFEFF')) {
+        error('The samplesheet starts with a byte-order mark. Save it as plain CSV, not "CSV UTF-8".')
+    }
     def names = header_line.split(',').collect { name -> name.trim() }
     def unknown = names.findAll { name -> !(name in known) }
     if (unknown) {
@@ -275,11 +278,16 @@ def assertFivebaseIndex(String index) {
 }
 //
 // Stop on a relative noise-file path: DRAGEN runs in the task's work directory, where a
-// relative path names nothing, and the variant caller may open the file only after alignment
+// relative path names nothing, and the variant caller may open the file only after alignment.
+// The path goes into the pair's DRAGEN command line, so white space and the characters
+// assertOptionsOnly refuses in ext.args are refused here too.
 //
 def assertAbsoluteNoiseFile(noise_file) {
     if (noise_file != null && !noise_file.toString().startsWith('/')) {
         error("--dragen_vc_systematic_noise must be an absolute path, but got '${noise_file}'. A relative path would not be found inside the DRAGEN task.")
+    }
+    if (noise_file != null && noise_file.toString() =~ /[\s#;|&`]|\$\(/) {
+        error("--dragen_vc_systematic_noise must not contain spaces or shell characters, but got '${noise_file}'.")
     }
 }
 //

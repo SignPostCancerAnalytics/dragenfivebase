@@ -116,3 +116,17 @@ def test_main_reports_a_wrong_role_and_exits_1(tmp_path, capsys):
                          str(metrics)])
     assert code == 1
     assert "sort_tumor_normal:" in capsys.readouterr().err
+
+
+def test_main_without_the_pair_metrics_creates_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    inputs = tmp_path / "in"
+    inputs.mkdir()
+    names = [name for name in file_names() if name != f"{PREFIX}.methyl_metrics.csv"]
+    for name in names:
+        (inputs / name).write_text(name)
+    out = tmp_path / "out"
+    code = sorting.main(["--prefix", PREFIX, "--tumor", TUMOR, "--normal", NORMAL, "--outdir", str(out),
+                         *[str(inputs / name) for name in names]])
+    assert code == 1
+    assert "sort_tumor_normal:" in capsys.readouterr().err
+    assert not out.exists() or not any(out.iterdir())

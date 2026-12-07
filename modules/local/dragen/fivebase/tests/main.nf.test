@@ -71,6 +71,7 @@ nextflow_process {
                 'lic-server',
                 'validate-pangenome',
                 '--metering-preview',
+                '--umi-enable true',
             ].each { banned -> assert !log.contains(banned) }
             assert process.out.methyl_metrics.size() == 1
         }

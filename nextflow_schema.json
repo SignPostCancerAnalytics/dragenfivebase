@@ -103,7 +103,7 @@
                     "type": "integer",
                     "default": 4,
                     "minimum": 1,
-                    "description": "Most DRAGEN tasks allowed to run at once."
+                    "description": "Most tasks of each DRAGEN process allowed to run at once. The limit is per process, so a samplesheet with pairs and single libraries can run up to twice that many DRAGEN jobs at once."
                 },
                 "methylation_baseq_threshold": {
                     "type": "integer",

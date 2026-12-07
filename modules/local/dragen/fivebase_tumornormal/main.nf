@@ -25,7 +25,7 @@ process DRAGEN_FIVEBASE_TUMORNORMAL {
     prefix = task.ext.prefix ?: "${meta.id}"
     // Both recipes are checked: neither may hold shell syntax or the preview flag
     def is_preview = previewRequested(meta, args, metering_preview)
-    previewRequested(meta, args2, metering_preview)
+    previewRequested(meta, args2, metering_preview, 'ext.args2')
     def preview_args = is_preview ? '--metering-preview' : ''
     def open_files = openFiles(meta, task.ext.open_files)
     def licence_attempts = licenceAttempts(meta, task.ext.licence_attempts)
@@ -68,7 +68,7 @@ process DRAGEN_FIVEBASE_TUMORNORMAL {
     def args2 = task.ext.args2 ?: ''
     prefix = task.ext.prefix ?: "${meta.id}"
     def is_preview = previewRequested(meta, args, metering_preview)
-    previewRequested(meta, args2, metering_preview)
+    previewRequested(meta, args2, metering_preview, 'ext.args2')
     def result_files = [
         "${prefix}.bam",
         "${prefix}_tumor.bam",

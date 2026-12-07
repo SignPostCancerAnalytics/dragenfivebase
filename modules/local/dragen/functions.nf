@@ -6,14 +6,15 @@
 //
 // The dry-run switch has one owner: the boolean input. A recipe in ext.args that names
 // --metering-preview itself is refused, so replacing ext.args can never drop or fake it.
+// option names the setting that holds args, for the messages.
 //
-def previewRequested(Map meta, String args, metering_preview) {
-    assertOptionsOnly(meta, args)
+def previewRequested(Map meta, String args, metering_preview, String option = 'ext.args') {
+    assertOptionsOnly(meta, args, option)
     if (!(metering_preview instanceof Boolean)) {
         error("${meta.id}: metering_preview must be true or false, got '${metering_preview}'")
     }
     if (args.contains('--metering-preview')) {
-        error("${meta.id}: ext.args must not contain --metering-preview; the dry run is set by --dragen_metering_preview")
+        error("${meta.id}: ${option} must not contain --metering-preview; the dry run is set by --dragen_metering_preview")
     }
     return metering_preview
 }
@@ -22,7 +23,7 @@ def previewRequested(Map meta, String args, metering_preview) {
 // ext.args is a list of DRAGEN options, not shell: a newline, ';' or similar would end
 // the dragen command early, or run something else, before the options that follow it
 //
-def assertOptionsOnly(Map meta, String args) {
+def assertOptionsOnly(Map meta, String args, String option = 'ext.args') {
     def shell_syntax = [
         'a newline'          : '\n',
         'a carriage return'  : '\r',
@@ -35,7 +36,7 @@ def assertOptionsOnly(Map meta, String args) {
     ]
     def found = shell_syntax.find { _name, text -> args.contains(text) }
     if (found) {
-        error("${meta.id}: ext.args must be DRAGEN options only, but it contains ${found.key}")
+        error("${meta.id}: ${option} must be DRAGEN options only, but it contains ${found.key}")
     }
 }
 
