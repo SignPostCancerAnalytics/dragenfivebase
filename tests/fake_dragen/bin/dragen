@@ -5,6 +5,12 @@
 # and then dragen_run_fake_2.log and so on, and writes placeholder result files
 # named like a real run's.
 #
+# Pair mode, when --tumor-fastq-list is given: the log also records the tumor list,
+# and a real run writes the files a real tumor-normal run wrote (the names in
+# tests/fixtures/tumor_normal/files.txt that start with the spike's prefix, renamed
+# to this run's prefix), with the pair's methylation metrics under this run's
+# sample names, and one usage file.
+#
 # Prefixes that play the licence server (lines modelled on DRAGEN 4.6.2):
 #   REFUSED_ONCE           refused on the first invocation, licensed on the next
 #   REFUSED                refused on every invocation
@@ -20,17 +26,26 @@ fi
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 methyl_fixture="$here/../../fixtures/methyl_metrics/lib_baseq30.methyl_metrics.csv"
+pair_files="$here/../../fixtures/tumor_normal/files.txt"
+pair_methyl_fixture="$here/../../fixtures/tumor_normal/pair.methyl_metrics.csv"
+pair_prefix="PM2083_TN"
 
 out_dir=""
 prefix=""
 fastq_list=""
+sample_id=""
+tumor_fastq_list=""
+tumor_sample_id=""
 is_preview=false
 previous=""
 for arg in "$@"; do
     case "$previous" in
-        --output-directory)   out_dir=$arg ;;
-        --output-file-prefix) prefix=$arg ;;
-        --fastq-list)         fastq_list=$arg ;;
+        --output-directory)           out_dir=$arg ;;
+        --output-file-prefix)         prefix=$arg ;;
+        --fastq-list)                 fastq_list=$arg ;;
+        --fastq-list-sample-id)       sample_id=$arg ;;
+        --tumor-fastq-list)           tumor_fastq_list=$arg ;;
+        --tumor-fastq-list-sample-id) tumor_sample_id=$arg ;;
     esac
     if [ "$arg" = "--metering-preview" ]; then
         is_preview=true
@@ -54,6 +69,9 @@ else
 fi
 echo "$*" > "$log"
 cat "$fastq_list" >> "$log"
+if [ -n "$tumor_fastq_list" ]; then
+    cat "$tumor_fastq_list" >> "$log"
+fi
 echo "DRAGEN_API_KEY_FILE=${DRAGEN_API_KEY_FILE:-<unset>}" >> "$log"
 
 licence_success() {
@@ -81,6 +99,18 @@ if [ "$prefix" = "CRASH" ]; then
     exit 134
 fi
 if [ "$prefix" = "EMPTY" ]; then
+    exit 0
+fi
+
+if [ -n "$tumor_fastq_list" ]; then
+    while IFS= read -r name; do
+        case "$name" in
+            "$pair_prefix"*) echo "fake dragen output" > "$out_dir/$prefix${name#"$pair_prefix"}" ;;
+        esac
+    done < "$pair_files"
+    echo "fake dragen output" > "$out_dir/Software_run_fake_usage.txt"
+    sed -e "s/PM2083_Z1_Case_5-base/$tumor_sample_id/g" -e "s/PM2083_BUF1_Ctrl_5-base/$sample_id/g" \
+        "$pair_methyl_fixture" > "$out_dir/$prefix.methyl_metrics.csv"
     exit 0
 fi
 
