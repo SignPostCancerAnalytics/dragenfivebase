@@ -248,6 +248,22 @@ and each pair by name, so a wrong pairing is visible before anything is metered.
   - If the preview refuses the option, it is left out, the refusal is recorded in this
     document, and the build goes on.
   - Cost: none beyond the build itself, since no earlier cache survives it (section 5).
+  - **Result, 2026-12-07: accepted. [measured]** A free dry run of the PM2083 pair with
+    `--umi-enable false` added to the command of 3.1 succeeded (job
+    `dragen-tn-preview-umi-off-20261207-151810-718238`, board row `M6-15`). Its log holds
+    the option in the command line, "This run will be metered as a 5-Base product" and
+    "Dry run requested: skipping run, no metering record emitted", and it wrote no usage
+    file. A dry run checks the options and the licence only; the first real run with the
+    option is the acceptance run of section 5.
+  - **Collapsing did not run on FASTQs with UMIs in the read name, checked 2026-12-07.
+    [measured]** The run over the re-demultiplexed test pools (board row `M6-14`;
+    `.../ecms7991/processed/results-dragenfivebase-pool-demux`, 30 libraries, DRAGEN logs
+    dated 30 November) passed no UMI option. None of its 30 library directories holds a
+    `umi_metrics` file, or any file with "umi" in its name. The log of library `B1`
+    shows no read trimmer, ordinary duplicate marking (6 reads marked) and no collapsing
+    or consensus step. Each log lists about 300 settings, among them `umi-source: qname`,
+    but not `umi-enable`, `umi-library-type` or `umi-enable-methylation`; so the evidence
+    is the missing UMI output, not a recorded setting.
 
 ### 4.5 Outputs
 
