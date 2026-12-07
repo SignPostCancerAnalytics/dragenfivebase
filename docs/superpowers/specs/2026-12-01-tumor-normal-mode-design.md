@@ -258,23 +258,24 @@ and each pair by name, so a wrong pairing is visible before anything is metered.
     file. A dry run stops before the analysis ("skipping run"), so this shows that the
     command line and the licence check take the option, not what it does to a run. The
     first real run with the option is the acceptance run of section 5.
-  - **No sign of collapsing in a run on FASTQs with UMIs in the read name, checked
-    2026-12-07. [measured]** The run is the one over the test pools as demultiplexed
-    again (board row `M6-14`), with results in
+  - **No sign of collapsing in the run on the test pools as demultiplexed again,
+    checked 2026-12-07. [measured]** The run is the one whose results are in
     `/athena/cayuga_0014/scratch/asd2007/sp/datasets/testpools/ecms7991/processed/results-dragenfivebase-pool-demux`.
-    Its samplesheet has 30 libraries and its DRAGEN logs are dated 30 November.
-    - The read names carry the UMIs: the first read of library `B1` is named
-      `...:1102:16438:1916:TTTGTAT+ACCAAGT`.
+    Board row `M6-14` names that directory as the test pools "demultiplexed again so
+    that the unique molecular identifiers (UMIs) are processed, and realigned with
+    DRAGEN". Its samplesheet has 30 libraries and its DRAGEN logs are dated 30 November.
     - In all 30 DRAGEN logs: no command line holds an option starting `--umi`; the
-      `read-trimmers` setting is empty (the soft trimmer `polyg` is on); no line names
-      collapsing or consensus, apart from the setting `enable-positional-collapsing:
-      false`; and the line of settings holds none of `umi-enable`, `umi-library-type`
-      and `umi-enable-methylation`.
+      `read-trimmers` setting is empty (the soft trimmer `polyg` is on); outside the
+      one long line that lists DRAGEN's settings, no line names collapsing or
+      consensus, apart from the setting `enable-positional-collapsing: false`; and that
+      line of settings holds none of `umi-enable`, `umi-library-type` and
+      `umi-enable-methylation`.
     - No library directory holds a `umi_metrics` file, or any file with "umi" in its
       name.
-    - Looked at in `B1` only: its line of settings holds about 300 of them, among them
-      `umi-source: qname`, and its duplicate marking is the ordinary kind (6 reads
-      marked).
+    - Looked at in `B1` only: its first read is named
+      `...:1102:16438:1916:TTTGTAT+ACCAAGT`, with two 7-base sequences at the end of the
+      name; its line of settings holds about 300 of them, among them `umi-source:
+      qname`; and duplicate marking is on (6 reads marked).
     - What this is not: a recorded value of `umi-enable`. It is the absence of any UMI
       step or output. Whether the 5-base UMI mode would write a `umi_metrics` file has
       not been observed here.
