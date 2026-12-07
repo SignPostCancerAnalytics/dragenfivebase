@@ -207,7 +207,7 @@ Before DRAGEN runs, the pipeline reads the first 20,000 reads of every FASTQ of 
 - **`inline`**: no read name carries a UMI, and at least 80% of the sampled reads start with one of the 120 commonest 7-base sequences. Each read opens with a 7-base UMI and one linker base. DRAGEN trims 8 bases from the 5' end of read 1 and read 2, and trims the adapter `CTGTCTCTTATACACATCT` (in `assets/adapter_5base.fa`) from both reads.
 - **`header`**: every sampled read name carries a `UMI1+UMI2` field as its eighth colon-separated field. DRAGEN runs the same recipe without the trimming. **This path has not been run on real data**, and the pipeline logs a warning for every `header` library.
 
-Neither layout collapses UMIs.
+Neither layout collapses UMIs. The recipe passes `--umi-enable false` to DRAGEN for both layouts, so that the command line says so.
 
 The run stops with a message naming the file when:
 

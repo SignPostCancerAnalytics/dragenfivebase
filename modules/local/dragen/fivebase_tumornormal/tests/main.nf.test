@@ -72,6 +72,7 @@ nextflow_process {
                 '--enable-sv true',
                 '--enable-cnv true',
                 '--cnv-use-somatic-vc-baf true',
+                '--umi-enable false',
             ].each { expected -> assert log.contains(expected) }
             assert log.readLines().any { line -> line.startsWith('t1.1,t1,t1,1,') }
             assert log.readLines().any { line -> line.startsWith('n1.1,n1,n1,1,') }

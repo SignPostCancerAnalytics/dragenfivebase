@@ -63,6 +63,7 @@ nextflow_process {
                 '--methylation-conversion illumina',
                 '--methylation-baseq-threshold 30',
                 '--fastq-list-sample-id lib1',
+                '--umi-enable false',
             ].each { expected -> assert log.contains(expected) }
             [
                 'clip-pe-overhang',
