@@ -1,0 +1,21 @@
+CNV SUMMARY,,Bases in reference genome,3217346917
+CNV SUMMARY,,Average alignment coverage over genome,0.00
+CNV SUMMARY,,Number of alignment records,68979
+CNV SUMMARY,,Number of filtered records (total),6500,9.42
+CNV SUMMARY,,Number of filtered records (duplicates),54,0.08
+CNV SUMMARY,,Number of filtered records (MAPQ),3246,4.71
+CNV SUMMARY,,Number of filtered records (unmapped),3200,4.64
+CNV SUMMARY,,OutlierBafFraction,NA
+CNV SUMMARY,,beta-binomial overdispersion M,NA
+CNV SUMMARY,,Number of target intervals,2441305
+CNV SUMMARY,,Number of segments,0
+CNV SUMMARY,,Number of amplifications,0
+CNV SUMMARY,,Number of deletions,0
+CNV SUMMARY,,Number of CNLOHs,0
+CNV SUMMARY,,Number of passing amplifications,0,0.00
+CNV SUMMARY,,Number of passing deletions,0,0.00
+CNV SUMMARY,,Number of passing CNLOHs,0,0.00
+CNV SUMMARY,,Estimated tumor purity,NA
+CNV SUMMARY,,Diploid coverage,0.00
+CNV SUMMARY,,Overall ploidy,0.00
+CNV SUMMARY,,Homozygosity index,0.000

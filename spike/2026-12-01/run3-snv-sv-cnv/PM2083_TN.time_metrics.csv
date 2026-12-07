@@ -1,0 +1,18 @@
+RUN TIME,,Time loading reference,00:00:00.000,0.00
+RUN TIME,,Time aligning reads,00:00:15.455,15.46
+RUN TIME,,Time duplicate marking,00:00:00.140,0.14
+RUN TIME,,Time sorting and marking duplicates,00:00:00.139,0.14
+RUN TIME,,Time DRAGStr calibration,00:00:04.701,4.70
+RUN TIME,,Time saving map/align output,00:02:57.520,177.52
+RUN TIME,,Time variant calling,00:02:57.144,177.14
+RUN TIME,,Time calculating target counts,00:03:04.233,184.23
+RUN TIME,,Time correcting GC bias,00:00:59.475,59.48
+RUN TIME,,Time normalizing case sample,00:00:24.519,24.52
+RUN TIME,,Time generating CNV track files,00:00:08.727,8.73
+RUN TIME,,Time partitioning,00:00:11.260,11.26
+RUN TIME,,Time printing cytosine report,00:00:39.865,39.87
+RUN TIME,,Time printing M-bias report,00:00:00.073,0.07
+RUN TIME,,Time structural variant calling candidate generation,00:00:12.733,12.73
+RUN TIME,,Time structural variant calling candidate refinement,00:00:45.902,45.90
+RUN TIME,,Time structural variant calling,00:00:58.635,58.64
+RUN TIME,,Total runtime,00:06:36.617,396.62
