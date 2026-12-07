@@ -371,6 +371,71 @@ nextflow_pipeline {
         }
     }
 
+    test("a pair runs end to end against the fake DRAGEN") {
+
+        when {
+            def input_dir = new File("$launchDir/input")
+            input_dir.mkdirs()
+            def normal_reads = ['R1', 'R2'].collect { mate ->
+                def copy = new File(input_dir, "normal_${mate}.fastq.gz")
+                java.nio.file.Files.copy(
+                    new File(fastq("$projectDir", "inline_${mate}")).toPath(),
+                    copy.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                )
+                copy.path
+            }
+            def samplesheet = writeSamplesheet(input_dir.path, [
+                    pairRow("$projectDir", 't1', 'inline', 'n1'),
+                    ['n1', normal_reads[0], normal_reads[1], ''],
+                    pairRow("$projectDir", 'lib_b', 'header', ''),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def processes = workflow.trace.tasks().collect { task -> processOf(task).tokenize(':')[-1] }
+            assert workflow.success
+            ['DRAGEN_FIVEBASE_TUMORNORMAL', 'DRAGEN_FIVEBASE', 'DRAGEN_TUMORNORMAL_SORT'].each { process ->
+                assert processes.count { name -> name == process } == 1
+            }
+            ['t1', 'n1'].each { library ->
+                def dir = new File("$outputDir/dragen/${library}")
+                def files = dir.listFiles().toList()
+                assert files.size() == 9
+                assert files.every { file -> java.nio.file.Files.isRegularFile(file.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS) }
+                def names = files.collect { file -> file.name }
+                ['.bam', '.bam.bai', '.CX_report.txt.gz', '.M-bias.txt', '.methyl_metrics.csv'].each { suffix ->
+                    assert names.contains("${library}${suffix}".toString())
+                }
+                assert !names.any { name -> name ==~ /dragen_run_.*\.log/ || name ==~ /Software_run_.*_usage\.txt/ }
+                // the fake writes the same text into every file, so the tumor's BAM and the normal's cannot be told apart by content
+                assert new File(dir, "${library}.bam").text == 'fake dragen output\n'
+            }
+            def pair_dir = "$outputDir/dragen/t1_vs_n1"
+            ['dragen_run_fake.log', 'Software_run_fake_usage.txt', 't1_vs_n1.hard-filtered.vcf.gz', 't1_vs_n1.methyl_metrics.csv'].each { name ->
+                assert new File(pair_dir, name).exists()
+            }
+            def pair_log = new File(pair_dir, 'dragen_run_fake.log').text
+            ['--tumor-fastq-list-sample-id t1', '--fastq-list-sample-id n1', '--enable-variant-caller true'].each { expected ->
+                assert pair_log.contains(expected)
+            }
+            assert !pair_log.contains('--metering-preview')
+            // each library of the pair has its own row in the conversion table; columns are read by name
+            def table = new File("$outputDir/conversion/conversion_efficiency.tsv").readLines().collect { line -> line.split('\t', -1).toList() }
+            def header = table[0]
+            def rows = table.drop(1).collectEntries { row -> [ row[header.indexOf('sample')], [header, row].transpose().collectEntries() ] }
+            assert table.collect { row -> row[header.indexOf('sample')] } == ['sample', 'lib_b', 'n1', 't1', 'pooled']
+            assert rows['t1'].efficiency_methylated == '154'
+            assert rows['t1'].efficiency_total == '154'
+            assert rows['n1'].efficiency_methylated == '281'
+            assert rows['n1'].efficiency_total == '301'
+        }
+    }
+
     test("a failed DRAGEN task points at the relaunch instructions") {
 
         when {
@@ -833,6 +898,29 @@ nextflow_pipeline {
             assert workflow.success
             def nextflow_log = new File("$launchDir/meta/nextflow.log").text
             assert !nextflow_log.contains('No --dragen_vc_systematic_noise')
+        }
+    }
+
+    test("a relative noise file path stops at start-up") {
+
+        options "-stub"
+
+        when {
+            // the file exists relative to where Nextflow is launched, so the schema's exists check passes
+            new File("$launchDir/noise.vcf.gz").text = ''
+            def samplesheet = writeSamplesheet("$launchDir/input", twoLibraryRows("$projectDir"))
+            params {
+                input                      = samplesheet
+                outdir                     = "$outputDir"
+                dragen_vc_systematic_noise = 'noise.vcf.gz'
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains("--dragen_vc_systematic_noise must be an absolute path, but got 'noise.vcf.gz'. A relative path would not be found inside the DRAGEN task.")
         }
     }
 }

@@ -79,6 +79,7 @@ workflow {
         params.outdir,
         params.input,
         params.dragen_index,
+        params.dragen_vc_systematic_noise,
         params.help,
         params.help_full,
         params.show_hidden

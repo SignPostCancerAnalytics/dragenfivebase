@@ -115,7 +115,7 @@
                     "type": "string",
                     "format": "file-path",
                     "exists": true,
-                    "description": "Systematic-noise file for the small-variant caller in tumor-normal runs; Illumina recommends one."
+                    "description": "Systematic-noise file for the small-variant caller in tumor-normal runs; Illumina recommends one. Give an absolute path."
                 }
             }
         },

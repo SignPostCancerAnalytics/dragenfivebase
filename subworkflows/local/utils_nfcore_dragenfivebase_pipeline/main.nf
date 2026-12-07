@@ -32,6 +32,7 @@ workflow PIPELINE_INITIALISATION {
     outdir            //  string: The output directory where the results will be saved
     input             //  string: Path to input samplesheet
     dragen_index      //  string: DRAGEN reference directory holding a methyl_cg hash table
+    noise_file        //  string: systematic-noise file for pair jobs, or null
     help              // boolean: Display help message and exit
     help_full         // boolean: Show the full help message
     show_hidden       // boolean: Show hidden parameters in the help message
@@ -87,6 +88,7 @@ workflow PIPELINE_INITIALISATION {
     // Check the reference and the samplesheet before any task starts
     //
     assertFivebaseIndex(dragen_index)
+    assertAbsoluteNoiseFile(noise_file)
     assertKnownColumns(input)
     def samplesheet_rows = samplesheetToList(input, "${projectDir}/assets/schema_input.json")
     assertUniqueFastqs(samplesheet_rows)
@@ -246,6 +248,15 @@ def assertFivebaseIndex(String index) {
     def methyl_cg = "${index}/methyl_cg"
     if (!file(methyl_cg).isDirectory()) {
         error("The 5-base recipe needs a hash table built with --ht-methylated-cg, but ${methyl_cg} is not a directory.")
+    }
+}
+//
+// Stop on a relative noise-file path: DRAGEN runs in the task's work directory, where a
+// relative path names nothing, and the variant caller may open the file only after alignment
+//
+def assertAbsoluteNoiseFile(noise_file) {
+    if (noise_file != null && !noise_file.toString().startsWith('/')) {
+        error("--dragen_vc_systematic_noise must be an absolute path, but got '${noise_file}'. A relative path would not be found inside the DRAGEN task.")
     }
 }
 //
