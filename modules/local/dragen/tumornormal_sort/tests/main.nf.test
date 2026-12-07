@@ -1,0 +1,104 @@
+// A closure, not a method: nf-test resolves calls inside its blocks against its own
+// context, which cannot see script methods but does see script locals.
+// Writes the files DRAGEN leaves for the pair t1_vs_n1 (the fixture's names, less the
+// four that never reach the sort) and returns their paths and the usage file's path.
+// Each file holds its own name, except the pair's metrics, which is the fixture's.
+def writePairFiles = { String projectDir, String dir ->
+    def fixtures = new File("${projectDir}/tests/fixtures/tumor_normal")
+    new File(dir).mkdirs()
+    def names = new File(fixtures, 'files.txt').readLines()
+        .findAll { name -> name.startsWith('PM2083_TN') }
+        .collect { name -> name.replace('PM2083_TN', 't1_vs_n1') }
+    names.each { name -> new File(dir, name).text = name }
+    new File(dir, 't1_vs_n1.methyl_metrics.csv').text = new File(fixtures, 'pair.methyl_metrics.csv').text
+        .replace('PM2083_Z1_Case_5-base', 't1')
+        .replace('PM2083_BUF1_Ctrl_5-base', 'n1')
+    new File(dir, 'Software_run_fake_usage.txt').text = 'usage'
+    return [names.collect { name -> "${dir}/${name}".toString() }, "${dir}/Software_run_fake_usage.txt".toString()]
+}
+
+nextflow_process {
+
+    name "Test Process DRAGEN_TUMORNORMAL_SORT"
+    script "../main.nf"
+    process "DRAGEN_TUMORNORMAL_SORT"
+
+    tag "modules"
+    tag "modules_local"
+    tag "dragen"
+    tag "dragen/tumornormal_sort"
+
+    test("a pair is sorted into three sets") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+            def inputs = writePairFiles("$projectDir", "$launchDir/input")
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 't1_vs_n1', tumor: 't1', normal: 'n1' ],
+                    [ ${inputs[0].collect { path -> "file('${path}', checkIfExists: true)" }.join(', ')} ],
+                    file('${inputs[1]}', checkIfExists: true)
+                ])
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def names = { channelOut -> channelOut[0][1].collect { file -> path(file).fileName.toString() } }
+            def tumor = names(process.out.tumor)
+            def normal = names(process.out.normal)
+            def pair = names(process.out.pair)
+            assert tumor.size() == 9
+            assert normal.size() == 9
+            assert 't1.bam' in tumor
+            assert 't1.puc19_methylated_control.control.M-bias.txt' in tumor
+            assert 't1_vs_n1.hard-filtered.vcf.gz' in pair
+            assert 't1_vs_n1.tumor.target.counts.gz' in pair
+            assert 't1_vs_n1.methyl_metrics.csv' in pair
+            assert 'Software_run_fake_usage.txt' in pair
+            def normalMetrics = process.out.methyl_metrics[0][2]
+            assert path(normalMetrics).readLines()[0] == 'METHYL CALLING,,Total Pairs,70261,100.00'
+
+            // The published files are regular files holding the content of the inputs
+            def published = { String name -> new File("${outputDir}/dragen/${name}") }
+            ['t1/t1.bam', 'n1/n1.methyl_metrics.csv', 't1_vs_n1/t1_vs_n1.hard-filtered.vcf.gz'].each { name ->
+                def file = published(name)
+                assert file.exists()
+                assert !java.nio.file.Files.isSymbolicLink(file.toPath())
+            }
+            assert published('t1/t1.bam').text == 't1_vs_n1_tumor.bam'
+            assert published('t1_vs_n1/t1_vs_n1.hard-filtered.vcf.gz').text == 't1_vs_n1.hard-filtered.vcf.gz'
+            assert published('n1/n1.methyl_metrics.csv').readLines()[0] == 'METHYL CALLING,,Total Pairs,70261,100.00'
+        }
+    }
+
+    test("roles that do not match the read groups fail the task") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+            def inputs = writePairFiles("$projectDir", "$launchDir/input")
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 't1_vs_n1', tumor: 'n1', normal: 't1' ],
+                    [ ${inputs[0].collect { path -> "file('${path}', checkIfExists: true)" }.join(', ')} ],
+                    file('${inputs[1]}', checkIfExists: true)
+                ])
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.errorReport.contains('sort_tumor_normal:')
+            assert process.errorReport.contains('TUMOR')
+            assert !new File("${outputDir}/dragen").exists()
+        }
+    }
+}
