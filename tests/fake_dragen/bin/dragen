@@ -9,7 +9,8 @@
 # and a real run writes the files a real tumor-normal run wrote (the names in
 # tests/fixtures/tumor_normal/files.txt that start with the spike's prefix, renamed
 # to this run's prefix), with the pair's methylation metrics under this run's
-# sample names, and one usage file.
+# sample names, and one usage file. A pair-mode prefix that contains NO_USAGE writes
+# every result file but no usage file.
 #
 # Prefixes that play the licence server (lines modelled on DRAGEN 4.6.2):
 #   REFUSED_ONCE           refused on the first invocation, licensed on the next
@@ -108,7 +109,10 @@ if [ -n "$tumor_fastq_list" ]; then
             "$pair_prefix"*) echo "fake dragen output" > "$out_dir/$prefix${name#"$pair_prefix"}" ;;
         esac
     done < "$pair_files"
-    echo "fake dragen output" > "$out_dir/Software_run_fake_usage.txt"
+    case "$prefix" in
+        *NO_USAGE*) ;;
+        *) echo "fake dragen output" > "$out_dir/Software_run_fake_usage.txt" ;;
+    esac
     sed -e "s/PM2083_Z1_Case_5-base/$tumor_sample_id/g" -e "s/PM2083_BUF1_Ctrl_5-base/$sample_id/g" \
         "$pair_methyl_fixture" > "$out_dir/$prefix.methyl_metrics.csv"
     exit 0

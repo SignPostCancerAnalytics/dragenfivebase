@@ -51,6 +51,30 @@ def licenceAttempts(Map meta, value) {
     return licence_attempts
 }
 
+//
+// The runner's other two numbers. Each must be a whole number: a blank one would drop out
+// of the command line and shift the DRAGEN arguments after it, --metering-preview first.
+//
+def openFiles(Map meta, value) {
+    if (value == null) {
+        return 72000
+    }
+    if (!((value instanceof Integer || value instanceof Long) && value >= 1)) {
+        error("${meta.id}: ext.open_files must be an integer of 1 or more, got '${value}'")
+    }
+    return value
+}
+
+def licenceRetryWait(Map meta, value) {
+    if (value == null) {
+        return 60
+    }
+    if (!((value instanceof Integer || value instanceof Long) && value >= 0)) {
+        error("${meta.id}: ext.licence_retry_wait must be an integer of 0 or more, got '${value}'")
+    }
+    return value
+}
+
 def trimArgs(Map meta, adapters) {
     def inline_umi_trim_bases = 8   // 7 UMI bases and 1 linker base
     if (meta.umi_layout == 'inline') {

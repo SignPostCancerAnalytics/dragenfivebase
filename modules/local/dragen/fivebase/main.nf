@@ -1,4 +1,4 @@
-include { previewRequested; licenceAttempts; trimArgs; fastqListLines } from '../functions'
+include { previewRequested; licenceAttempts; openFiles; licenceRetryWait; trimArgs; fastqListLines } from '../functions'
 
 process DRAGEN_FIVEBASE {
     tag "${meta.id}"
@@ -29,9 +29,9 @@ process DRAGEN_FIVEBASE {
     prefix = task.ext.prefix ?: "${meta.id}"
     def is_preview = previewRequested(meta, args, metering_preview)
     def preview_args = is_preview ? '--metering-preview' : ''
-    def open_files = task.ext.open_files ?: 72000
+    def open_files = openFiles(meta, task.ext.open_files)
     def licence_attempts = licenceAttempts(meta, task.ext.licence_attempts)
-    def licence_retry_wait = task.ext.licence_retry_wait != null ? task.ext.licence_retry_wait : 60
+    def licence_retry_wait = licenceRetryWait(meta, task.ext.licence_retry_wait)
     def trim_args = trimArgs(meta, adapters)
     def read_files = reads instanceof List ? reads : [reads]
     def fastq_list_args = fastqListLines(meta.id, read_files).collect { line -> "\"${line}\"" }.join(' ')
@@ -46,7 +46,7 @@ process DRAGEN_FIVEBASE {
     """
     printf '%s\\n' ${fastq_list_args} > fastq_list.csv
 
-    dragen_run.sh ${open_files} ${licence_attempts} ${licence_retry_wait} \\
+    dragen_run.sh "${open_files}" "${licence_attempts}" "${licence_retry_wait}" \\
         ${preview_args} \\
         --ref-dir ${index} \\
         --output-directory . \\

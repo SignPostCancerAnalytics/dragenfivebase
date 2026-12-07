@@ -81,10 +81,15 @@ workflow DRAGENFIVEBASE {
 
         //
         // MODULE: sort each pair's files into the tumor's, the normal's and the pair's.
-        // A pair with results but no usage file stops the run rather than going unsorted.
+        // A pair with results but no usage file reaches the sort with none, and the sort
+        // fails that task: a failed task lets running DRAGEN tasks finish, where a failed
+        // join would kill them, and the billed pair stays cached.
         //
         DRAGEN_TUMORNORMAL_SORT(
-            DRAGEN_FIVEBASE_TUMORNORMAL.out.results.join(DRAGEN_FIVEBASE_TUMORNORMAL.out.usage, failOnMismatch: true)
+            DRAGEN_FIVEBASE_TUMORNORMAL.out.results
+                .join(DRAGEN_FIVEBASE_TUMORNORMAL.out.usage, remainder: true)
+                .filter { _meta, results, _usage -> results != null }
+                .map { meta, results, usage -> [ meta, results, usage == null ? [] : usage ] }
         )
 
         //

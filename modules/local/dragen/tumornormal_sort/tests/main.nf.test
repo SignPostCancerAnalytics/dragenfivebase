@@ -101,4 +101,30 @@ nextflow_process {
             assert !new File("${outputDir}/dragen").exists()
         }
     }
+
+    test("a pair without a usage file fails the task") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+            def inputs = writePairFiles("$projectDir", "$launchDir/input")
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 't1_vs_n1', tumor: 't1', normal: 'n1' ],
+                    [ ${inputs[0].collect { path -> "file('${path}', checkIfExists: true)" }.join(', ')} ],
+                    []
+                ])
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.errorReport.contains('no usage file')
+            assert process.errorReport.contains("ERROR: t1_vs_n1: DRAGEN wrote results but no usage file (Software_run_*_usage.txt). The pair was not sorted; its results are in the DRAGEN task's work directory.")
+            assert !new File("${outputDir}/dragen").exists()
+        }
+    }
 }

@@ -20,7 +20,14 @@ process DRAGEN_TUMORNORMAL_SORT {
     task.ext.when == null || task.ext.when
 
     script:
+    // A pair without a usage file fails here, in an unmetered task, so the DRAGEN task
+    // stays cached and other DRAGEN tasks finish
     """
+    if [ -z "${usage}" ]; then
+        echo "ERROR: ${meta.id}: DRAGEN wrote results but no usage file (Software_run_*_usage.txt). The pair was not sorted; its results are in the DRAGEN task's work directory." >&2
+        exit 1
+    fi
+
     sort_tumor_normal.py \\
         --prefix ${meta.id} \\
         --tumor ${meta.tumor} \\

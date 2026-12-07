@@ -1,4 +1,4 @@
-include { previewRequested; licenceAttempts; trimArgs; fastqListLines } from '../functions'
+include { previewRequested; licenceAttempts; openFiles; licenceRetryWait; trimArgs; fastqListLines } from '../functions'
 
 process DRAGEN_FIVEBASE_TUMORNORMAL {
     tag "${meta.id}"
@@ -27,9 +27,9 @@ process DRAGEN_FIVEBASE_TUMORNORMAL {
     def is_preview = previewRequested(meta, args, metering_preview)
     previewRequested(meta, args2, metering_preview)
     def preview_args = is_preview ? '--metering-preview' : ''
-    def open_files = task.ext.open_files ?: 72000
+    def open_files = openFiles(meta, task.ext.open_files)
     def licence_attempts = licenceAttempts(meta, task.ext.licence_attempts)
-    def licence_retry_wait = task.ext.licence_retry_wait != null ? task.ext.licence_retry_wait : 60
+    def licence_retry_wait = licenceRetryWait(meta, task.ext.licence_retry_wait)
     def trim_args = trimArgs(meta, adapters)
     def tumor_files = tumor_reads instanceof List ? tumor_reads : [tumor_reads]
     def normal_files = normal_reads instanceof List ? normal_reads : [normal_reads]
@@ -47,7 +47,7 @@ process DRAGEN_FIVEBASE_TUMORNORMAL {
     printf '%s\\n' ${tumor_list_args} > tumor_fastq_list.csv
     printf '%s\\n' ${normal_list_args} > normal_fastq_list.csv
 
-    dragen_run.sh ${open_files} ${licence_attempts} ${licence_retry_wait} \\
+    dragen_run.sh "${open_files}" "${licence_attempts}" "${licence_retry_wait}" \\
         ${preview_args} \\
         --ref-dir ${index} \\
         --output-directory . \\

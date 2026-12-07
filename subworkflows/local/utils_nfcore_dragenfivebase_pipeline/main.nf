@@ -171,17 +171,40 @@ def assertNoReservedSampleName(List rows) {
 }
 
 //
-// Stop on a samplesheet column the pipeline does not read. nf-schema only warns about one,
-// and a misspelt normal header would run every pair as two single libraries.
+// Stop on a samplesheet column the pipeline does not read, and on a row with more fields
+// than the header. nf-schema only warns about the first and drops a value beyond the last
+// column without a word: a misspelt normal header, or a normal one field too far to the
+// right, would run every pair as two single libraries.
 //
 def assertKnownColumns(String samplesheet) {
     def known = ['sample', 'fastq_1', 'fastq_2', 'normal', 'genome']
-    def header_line = file(samplesheet).withReader { reader -> reader.readLine() } ?: ''
+    def lines = file(samplesheet).readLines()
+    def header_line = lines ? lines[0] : ''
     def names = header_line.split(',').collect { name -> name.trim() }
     def unknown = names.findAll { name -> !(name in known) }
     if (unknown) {
         error("The samplesheet has columns this pipeline does not read: ${unknown.join(', ')}. It reads sample, fastq_1, fastq_2, normal and genome.")
     }
+    assertRowsWithinHeader(lines)
+}
+
+//
+// Lines count from 1 with the header as line 1; blank lines are skipped, as the reader skips them
+//
+def assertRowsWithinHeader(List lines) {
+    def header_fields = fieldCount(lines[0])
+    def index = lines.findIndexOf { line -> !line.trim().isEmpty() && fieldCount(line) > header_fields }
+    if (index >= 0) {
+        error("Line ${index + 1} of the samplesheet has ${fieldCount(lines[index])} fields, but the header has ${header_fields}. A value beyond the last column would be ignored.")
+    }
+}
+
+//
+// The fields of one samplesheet line as nf-schema's reader splits them: a comma inside
+// double quotes belongs to the value
+//
+def fieldCount(String line) {
+    return line.replaceAll(/"[^"]*"/, '').count(',') + 1
 }
 
 //

@@ -559,6 +559,37 @@ nextflow_process {
         }
     }
 
+    test("a blank licence_retry_wait is refused before DRAGEN") {
+
+        config "./licence_retry_wait_blank.config"
+
+        when {
+            params {
+                dragen_home = "$projectDir/tests/fake_dragen"
+            }
+            process {
+                """
+                input[0] = channel.of([
+                    [ id: 'lib1', umi_layout: 'inline' ],
+                    [
+                        file("\$projectDir/tests/fixtures/fastq/inline_R1.fastq.gz", checkIfExists: true),
+                        file("\$projectDir/tests/fixtures/fastq/inline_R2.fastq.gz", checkIfExists: true)
+                    ]
+                ])
+                input[1] = file("\$projectDir/tests/fixtures/index", checkIfExists: true)
+                input[2] = file("\$projectDir/assets/adapter_5base.fa", checkIfExists: true)
+                input[3] = true
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.errorReport.contains("lib1: ext.licence_retry_wait must be an integer of 0 or more, got ''")
+            assert process.trace.tasks().size() == 0
+        }
+    }
+
     test("the API key travels as a path in the environment") {
 
         when {

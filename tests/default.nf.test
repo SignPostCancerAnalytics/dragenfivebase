@@ -72,6 +72,17 @@ def processOf = { task -> task.name.replaceAll(/ \(.*\)$/, '') }
 // A task of a DRAGEN process; the full name always holds the workflow's name, DRAGENFIVEBASE
 def isDragenTask = { task -> processOf(task).tokenize(':')[-1].contains('DRAGEN') }
 
+// The status of each traced task of a process, read from the trace file; nf-test's own
+// task objects carry only the name
+def statusesOf = { String launchDir, String process ->
+    def lines = new File("${launchDir}/meta/trace.csv").readLines()*.split('\t')*.toList()
+    def header = lines[0]
+    return lines.drop(1)
+        .collect { row -> [header, row].transpose().collectEntries() }
+        .findAll { task -> task.name.replaceAll(/ \(.*\)$/, '').tokenize(':')[-1] == process }
+        .collect { task -> task.status }
+}
+
 nextflow_pipeline {
 
     name "Test pipeline"
@@ -436,6 +447,32 @@ nextflow_pipeline {
         }
     }
 
+    test("a pair without a usage file fails in the sorting task") {
+
+        when {
+            // the fake DRAGEN writes a pair's results but no usage file for a prefix holding NO_USAGE
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    pairRow("$projectDir", 'NO_USAGE_t1', 'inline', 'n1'),
+                    copiedRow("$projectDir", "$launchDir/input/copy", 'n1', 'inline', ''),
+                    pairRow("$projectDir", 'lib_b', 'header', ''),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            // the billed tasks end on their own: the pair stays cached and the single library is not aborted
+            assert statusesOf(launchDir.toString(), 'DRAGEN_FIVEBASE_TUMORNORMAL') == ['COMPLETED']
+            assert statusesOf(launchDir.toString(), 'DRAGEN_FIVEBASE') == ['COMPLETED']
+            assert statusesOf(launchDir.toString(), 'DRAGEN_TUMORNORMAL_SORT') == ['FAILED']
+            assert output.contains('no usage file')
+        }
+    }
+
     test("a failed DRAGEN task points at the relaunch instructions") {
 
         when {
@@ -573,6 +610,30 @@ nextflow_pipeline {
             // nf-test runs Nextflow with -quiet, so log.info reaches the Nextflow log and not stdout
             def nextflow_log = new File("$launchDir/meta/nextflow.log").text
             assert nextflow_log.contains('Tumor-normal pairs: 1; single libraries: 0')
+        }
+    }
+
+    test("a row with more fields than the header") {
+
+        options "-stub"
+
+        when {
+            // the normal is one field too far to the right, where nf-schema would drop it
+            def samplesheet = writeSamplesheet("$launchDir/input", [
+                    ['t1', fastq("$projectDir", 'inline_R1'), fastq("$projectDir", 'inline_R2'), '', 'n1'],
+                    pairRow("$projectDir", 'n1', 'random', ''),
+                ], normalHeader)
+            params {
+                input  = samplesheet
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            def output = (workflow.stdout + workflow.stderr + [workflow.errorReport]).join('\n')
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert output.contains('Line 2 of the samplesheet has 5 fields, but the header has 4. A value beyond the last column would be ignored.')
         }
     }
 
