@@ -166,44 +166,49 @@ dry run), and the launch directories in `dragenfivebase-tn/`.
 
 | Gate (section 6) | What was measured |
 |---|---|
-| 1. Lint | `nf-core pipelines lint`: 194 passed, 11 warnings, 0 failed; `.nf-core.yml` is unchanged from phase 1 |
-| 2. Tests | 62 Python tests and 76 nf-test tests pass from a clean state |
-| 3. Dry run | 35 libraries as six pairs and 23 single libraries: 29 previews, each with "This run will be metered as a 5-Base product" and "Dry run requested"; no usage file and no BAM; the start-up log lists the six pairs of 5.1 |
+| 1. Lint | `nf-core pipelines lint`: 194 passed, 53 ignored, 11 warnings, 0 failed; `.nf-core.yml` is unchanged from phase 1 |
+| 2. Tests | 62 Python tests and 76 nf-test tests pass from a clean state at `9d23fe5` |
+| 3. Dry run | the run ended in success; 35 libraries as six pairs and 23 single libraries: 29 previews, each with "This run will be metered as a 5-Base product" and "Dry run requested"; no usage file and no BAM; the start-up log lists the six pairs of 5.1 |
 | 4. PM2083 usage | `5base: 31640842` |
 | 5. Conversion table | 13 library rows and the pooled row; each library row is found verbatim in the accepted phase 1 table |
 | 6. Per-library files | each of the 12 paired libraries has its BAM, index, two cytosine reports, three M-bias reports and `methyl_metrics.csv` under `dragen/<sample>/`, and its BAM header names it as the sample |
 | 7. DRAGEN tasks | seven, one attempt each, none failed: the PM2083 pair in the first launch, taken from the cache in the second; then five pairs and `PM2083_cfP1-cfP2_cfDNA_5-base` |
-| 8. Key | a search of the launch, work and results directories and of the code copy for the key string finds no file |
+| 8. Key | no file holds the key string in the launch directories (their work directories are inside them), the billed results directory, the three dry-run results directories, or the code copy |
 
 - **Metering.** Seven usage files, 255,526,126 bases in all. That is the sum of the
-  phase 1 usage files of the same 13 libraries, so each library was metered once and the
-  callers added nothing. Per job: the PM2083 pair 31,640,842; PM2124 34,858,048; PM2401
+  phase 1 usage files of the same 13 libraries. Per job: the PM2083 pair 31,640,842; PM2124 34,858,048; PM2401
   27,518,542; PM2439 35,061,898; PM3103 33,471,566; PM3585 29,479,428; the single
   library `PM2083_cfP1-cfP2_cfDNA_5-base` 63,495,802.
-- **`--umi-enable false` in a real run.** These were the first real runs with the
-  option (4.4). The 13 conversion rows are those of phase 1, which ran without it.
+- **`--umi-enable false` in a real run.** All seven billed command lines carry the
+  option, and none carries `--metering-preview`. These were the first real runs with
+  the option (4.4). The 13 conversion rows are those of phase 1, which ran without it.
 - **Order of the billed steps.** The PM2083 pair ran alone first. The samplesheet was
   then grown in place and relaunched; the launcher resumed its session and took the
   PM2083 pair from the cache.
 - **Free checks made first.** A rehearsal on cayuga with the tests' stand-in DRAGEN and
   fixture reads (one pair, then the sheet grown and resumed), and a dry run of each
   exact samplesheet before it was billed.
-- **Each published BAM is the right role's file.** For the PM2083 pair, the tumor's
-  published BAM is byte-identical to DRAGEN's `<pair>_tumor.bam` and the normal's to
-  `<pair>.bam`. Each `.bam.md5sum` holds the checksum only, and it matches the BAM
-  beside it.
-- **MultiQC.** The report was written. Its DRAGEN mapping table shows each pair as two
-  rows: the tumor under the pair's name, `<tumor>_vs_<normal>`, with no word "tumor",
-  and the normal under `<tumor>_vs_<normal>_normal`. Checked on PM2083 against the
-  pair's mapping metrics: 67,307 and 138,249 input reads. Nothing was changed for this
-  (7.4).
-- **Found by review before anything was billed.** A review of the whole branch found
-  three faults on billed paths, each reproduced against the stand-in DRAGEN: a blank
-  runner setting could shift `--metering-preview` off DRAGEN's command line, so that a
-  requested dry run ran for real; a samplesheet row with more fields than its header
-  lost its `normal` silently; and a pair with results but no usage file aborted the run
-  in a way that kills DRAGEN tasks still running. All three were fixed and tested
-  (commit `8755f7e`) before the dry run above.
+- **Published BAMs against DRAGEN's files, PM2083 pair only.** The tumor's published
+  BAM is byte-identical to DRAGEN's `<pair>_tumor.bam` and the normal's to
+  `<pair>.bam`. Each of the two `.bam.md5sum` files holds the checksum only, and it
+  matches the BAM beside it.
+- **MultiQC.** The report was written. Its mapping-metrics data
+  (`multiqc_data/dragen_map_metrics.txt`) holds each pair as two rows: the tumor
+  under the pair's name, `<tumor>_vs_<normal>`, with no word "tumor", and the normal
+  under `<tumor>_vs_<normal>_normal`. Checked on PM2083 against the pair's mapping
+  metrics: 67,307 and 138,249 input reads. Nothing was changed for this (7.4).
+  MultiQC's log holds 44 warnings: 30 about converting a colour; 13 that read "sum of
+  unique/duplicate/unmapped reads not matching total, skipping mapping/duplicates
+  percentages plot", one for each of the 13 rows, the single library's included; and
+  one "All values are NaN or Inf for metric: Mean/med autosomal coverage". Whether
+  the phase 1 report carried the same warnings was not checked.
+- **Found by review before the acceptance run was billed.** A review of the whole
+  branch found three faults on billed paths, each reproduced against the stand-in
+  DRAGEN: a blank runner setting could shift `--metering-preview` off DRAGEN's command
+  line, so that a requested dry run ran for real; a samplesheet row with more fields
+  than its header lost its `normal` silently; and a pair with results but no usage file
+  aborted the run in a way that kills DRAGEN tasks still running. All three were fixed
+  and tested (commit `8755f7e`) before the dry run above.
 
 ## 4. The design
 
