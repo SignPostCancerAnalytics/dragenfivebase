@@ -13,6 +13,8 @@ The MultiQC report and `pipeline_info/dragenfivebase_software_mqc_versions.yml` 
 
 The code as fixed after review was verified on cayuga on 2026-11-19 with a dry run of the 35 libraries and one metered library, B1, which reproduced its accepted counts exactly. That library added 6,625,880 bases of 5-Base usage, for 829,704,834 bases in total.
 
+The tumor-normal mode was run on cayuga on 2026-12-07 at commit `9d23fe5`: a dry run of the 35 test-pool libraries as six pairs and 23 single libraries, then a metered run of the six pairs and one single library. The seven DRAGEN jobs were metered for 255,526,126 bases, the sum of the phase 1 usage of the same 13 libraries, and each library's row of the conversion table equals its phase 1 row. Section 3.3 of `docs/superpowers/specs/2026-12-01-tumor-normal-mode-design.md` holds the record.
+
 ### `Added`
 
 - `FASTQ_UMI_LAYOUT`: decides from the start of each FASTQ whether a library carries its UMIs inline or in the read names, and stops the run when it cannot tell.

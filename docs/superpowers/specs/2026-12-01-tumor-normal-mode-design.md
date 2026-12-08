@@ -1,7 +1,8 @@
 # dragenfivebase: tumor-normal mode (design, 2026-12-01)
 
 Status: **approved by Ashley on 2026-12-03** ("pairs are correct. Approved."), with the
-six pairs of 5.1 confirmed. Nothing in it is built yet. It extends the phase 1
+six pairs of 5.1 confirmed. It was built, and run on cayuga, on 2026-12-07; section 3.3
+holds what that run measured, and the reading of it is Ashley's. It extends the phase 1
 design, `docs/superpowers/specs/2026-11-19-dragen-5base-pipeline-design.md`, which stays
 in force for everything this document does not change.
 
@@ -148,9 +149,61 @@ Each fastq list is in the form the pipeline already writes
   so the tumor's files must be matched by the eight names, not by the word "tumor".
 - **Trimming and duplicate marking apply to both libraries.** All 209,542 reads were
   trimmed; 54 tumor and 136 normal reads were marked duplicate.
-- **No UMI stage ran.** The log shows `methylation-protocol: directional` and
-  hash-based duplicate marking, and no UMI line. Neither the log nor the replay file
-  records the value of `umi-enable` (4.4).
+- **No sign of a UMI stage.** The log shows `methylation-protocol: directional` and
+  hash-based duplicate marking, and no UMI line outside its one long line of settings
+  (checked again on 2026-12-07 in the log of `tn3-snv-sv-cnv`; that line lists UMI
+  settings such as `umi-correction-scheme: lookup`).
+  Neither the log nor the replay file records the value of `umi-enable` (4.4).
+
+### 3.3 Acceptance run (2026-12-07)
+
+The build was run on cayuga on 2026-12-07 at commit `9d23fe5`: DRAGEN 4.6.2 in software
+mode, `-profile cayuga`, the pipeline's launcher, and `dragen_max_forks` 2.
+**[measured]** throughout; the reading of it is Ashley's. Everything is under
+`/athena/elementolab/scratch/asd2007/sp/datasets/testpools/ecms7991/processed/`:
+`results-dragenfivebase-tn` (the billed run), `results-dragenfivebase-tn-preview` (the
+dry run), and the launch directories in `dragenfivebase-tn/`.
+
+| Gate (section 6) | What was measured |
+|---|---|
+| 1. Lint | `nf-core pipelines lint`: 194 passed, 11 warnings, 0 failed; `.nf-core.yml` is unchanged from phase 1 |
+| 2. Tests | 62 Python tests and 76 nf-test tests pass from a clean state |
+| 3. Dry run | 35 libraries as six pairs and 23 single libraries: 29 previews, each with "This run will be metered as a 5-Base product" and "Dry run requested"; no usage file and no BAM; the start-up log lists the six pairs of 5.1 |
+| 4. PM2083 usage | `5base: 31640842` |
+| 5. Conversion table | 13 library rows and the pooled row; each library row is found verbatim in the accepted phase 1 table |
+| 6. Per-library files | each of the 12 paired libraries has its BAM, index, two cytosine reports, three M-bias reports and `methyl_metrics.csv` under `dragen/<sample>/`, and its BAM header names it as the sample |
+| 7. DRAGEN tasks | seven, one attempt each, none failed: the PM2083 pair in the first launch, taken from the cache in the second; then five pairs and `PM2083_cfP1-cfP2_cfDNA_5-base` |
+| 8. Key | a search of the launch, work and results directories and of the code copy for the key string finds no file |
+
+- **Metering.** Seven usage files, 255,526,126 bases in all. That is the sum of the
+  phase 1 usage files of the same 13 libraries, so each library was metered once and the
+  callers added nothing. Per job: the PM2083 pair 31,640,842; PM2124 34,858,048; PM2401
+  27,518,542; PM2439 35,061,898; PM3103 33,471,566; PM3585 29,479,428; the single
+  library `PM2083_cfP1-cfP2_cfDNA_5-base` 63,495,802.
+- **`--umi-enable false` in a real run.** These were the first real runs with the
+  option (4.4). The 13 conversion rows are those of phase 1, which ran without it.
+- **Order of the billed steps.** The PM2083 pair ran alone first. The samplesheet was
+  then grown in place and relaunched; the launcher resumed its session and took the
+  PM2083 pair from the cache.
+- **Free checks made first.** A rehearsal on cayuga with the tests' stand-in DRAGEN and
+  fixture reads (one pair, then the sheet grown and resumed), and a dry run of each
+  exact samplesheet before it was billed.
+- **Each published BAM is the right role's file.** For the PM2083 pair, the tumor's
+  published BAM is byte-identical to DRAGEN's `<pair>_tumor.bam` and the normal's to
+  `<pair>.bam`. Each `.bam.md5sum` holds the checksum only, and it matches the BAM
+  beside it.
+- **MultiQC.** The report was written. Its DRAGEN mapping table shows each pair as two
+  rows: the tumor under the pair's name, `<tumor>_vs_<normal>`, with no word "tumor",
+  and the normal under `<tumor>_vs_<normal>_normal`. Checked on PM2083 against the
+  pair's mapping metrics: 67,307 and 138,249 input reads. Nothing was changed for this
+  (7.4).
+- **Found by review before anything was billed.** A review of the whole branch found
+  three faults on billed paths, each reproduced against the stand-in DRAGEN: a blank
+  runner setting could shift `--metering-preview` off DRAGEN's command line, so that a
+  requested dry run ran for real; a samplesheet row with more fields than its header
+  lost its `normal` silently; and a pair with results but no usage file aborted the run
+  in a way that kills DRAGEN tasks still running. All three were fixed and tested
+  (commit `8755f7e`) before the dry run above.
 
 ## 4. The design
 
@@ -276,9 +329,12 @@ and each pair by name, so a wrong pairing is visible before anything is metered.
       `...:1102:16438:1916:TTTGTAT+ACCAAGT`, with two 7-base sequences at the end of the
       name; its line of settings holds about 300 of them, among them `umi-source:
       qname`; and duplicate marking is on (6 reads marked).
-    - What this is not: a recorded value of `umi-enable`. It is the absence of any UMI
-      step or output. Whether the 5-base UMI mode would write a `umi_metrics` file has
-      not been observed here.
+    - What this is not: a recorded value of `umi-enable`. It is the absence of a UMI
+      option on the command line, of a line naming collapsing, and of a `umi_metrics`
+      file. The line of settings in `B1` does list UMI settings (`umi-enable-trimming:
+      true`, `umi-generate-bam-tags: true`); what they do when no UMI option is given
+      was not looked into. Whether the 5-base UMI mode would write a `umi_metrics` file
+      has not been observed here.
 
 ### 4.5 Outputs
 
@@ -402,6 +458,23 @@ by eye, which is why the pairs are listed here and logged at start-up (4.2).
    how to read it is for whoever uses the calls, and should be settled on real depth or
    with Illumina.
 3. **The 5-Base rate per gigabase**, still open from the phase 1 design.
+4. **How MultiQC names a pair's two libraries** (3.3). The tumor appears under the
+   pair's name and the normal under the pair's name with `_normal`. Renaming them, or
+   leaving the pairs' mapping metrics out of MultiQC, is a choice for whoever reads the
+   report.
+5. **The limit on DRAGEN jobs is per process.** `--dragen_max_forks` bounds the
+   single-library jobs and the pair jobs separately, so a samplesheet with both can run
+   up to twice that many at once. The acceptance run used 2. Whether one limit across
+   both is wanted before the NovaSeq run is open.
+6. **A failed publish stops the run and kills tasks still running.** This is Nextflow's
+   default and was so in phase 1; the sorting task adds a publisher that runs while
+   DRAGEN jobs are in flight. Switching it off would trade a loud failure for a silent
+   one. Not changed.
+7. **The cache follows file timestamps.** Nextflow keys a task on the path, size and
+   modification time of `bin/dragen_run.sh` and `assets/adapter_5base.fa`, so copying
+   the code again between launches meters every library again even when the files are
+   identical (`docs/usage.md`). Setting `cache 'lenient'` on the DRAGEN jobs would take
+   the timestamp out of the key. Not changed.
 
 ## 8. Left to the builder
 
