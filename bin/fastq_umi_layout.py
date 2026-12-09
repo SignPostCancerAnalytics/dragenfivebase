@@ -64,11 +64,12 @@ def classify_fastq(
     path: Path,
     sample_reads: int = DEFAULT_SAMPLE_READS,
     min_inline_fraction: float = DEFAULT_MIN_INLINE_FRACTION,
+    min_reads: int = MIN_SAMPLE_READS,
 ) -> str:
     records = sample_records(path, sample_reads)
-    if len(records) < MIN_SAMPLE_READS:
+    if len(records) < min_reads:
         raise LayoutError(
-            f"{path.name}: only {len(records)} reads, need at least {MIN_SAMPLE_READS}"
+            f"{path.name}: only {len(records)} reads, need at least {min_reads}"
         )
     header_hits = sum(has_header_umi(name) for name, _ in records)
     if header_hits and header_hits != len(records):
@@ -100,10 +101,22 @@ def classify_library(paths: Sequence[Path], **kwargs) -> str:
     return layouts[0][1]
 
 
+def positive_int(text: str) -> int:
+    """An argparse type: a floor of 0 would let an empty FASTQ through to the fraction."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not an integer") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"{value} is not 1 or more")
+    return value
+
+
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sample-reads", type=int, default=DEFAULT_SAMPLE_READS)
     parser.add_argument("--min-inline-fraction", type=float, default=DEFAULT_MIN_INLINE_FRACTION)
+    parser.add_argument("--min-reads", type=positive_int, default=MIN_SAMPLE_READS)
     parser.add_argument("fastq", nargs="+", type=Path)
     return parser.parse_args(argv)
 
@@ -115,6 +128,7 @@ def main(argv: Sequence[str]) -> int:
             args.fastq,
             sample_reads=args.sample_reads,
             min_inline_fraction=args.min_inline_fraction,
+            min_reads=args.min_reads,
         )
     except LayoutError as error:
         print(f"ERROR: {error}", file=sys.stderr)

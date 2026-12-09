@@ -219,6 +219,14 @@ The run stops with a message naming the file when:
 - no read name carries a UMI and fewer than 80% of reads start with a common 7-base sequence;
 - the files of one library disagree on the layout.
 
+To run a library that is known to be smaller than 2,000 reads, lower the floor for that run with `--min-reads` on the layout step, in a config file given to the launcher with `-c`:
+
+```groovy
+process { withName: 'FASTQ_UMI_LAYOUT' { ext.args = '--min-reads 1000' } }
+```
+
+The value must be 1 or more. Runs that do not set it keep the floor of 2,000. Adding it on a relaunch runs the layout step again for every library, which costs nothing; DRAGEN tasks that already finished still come from the cache.
+
 ## Parameters
 
 The full list, with defaults, is in `nextflow_schema.json`; `--help` prints it. The ones you are most likely to change:

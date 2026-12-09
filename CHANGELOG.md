@@ -17,7 +17,7 @@ The tumor-normal mode was run on cayuga on 2026-12-07 at commit `9d23fe5`: a dry
 
 ### `Added`
 
-- `FASTQ_UMI_LAYOUT`: decides from the start of each FASTQ whether a library carries its UMIs inline or in the read names, and stops the run when it cannot tell.
+- `FASTQ_UMI_LAYOUT`: decides from the start of each FASTQ whether a library carries its UMIs inline or in the read names, and stops the run when it cannot tell. A FASTQ needs at least 2,000 reads; `--min-reads` in the step's `ext.args` lowers that for a run.
 - `DRAGEN_FIVEBASE`: one DRAGEN 4.6.2 run per library, all lanes together, with the 5-base methylation recipe and inline-UMI trimming. Nextflow never retries a DRAGEN task; inside the task, a licence-server refusal that comes before the run is licensed and leaves no usage record is retried, up to three calls a minute apart. At most `--dragen_max_forks` run at once, and the API key travels only as a path.
 - `--dragen_metering_preview`: a free dry run in which DRAGEN checks the licence, the reference and the arguments without analysing; the workflow stops after DRAGEN. Only an explicit `false` starts a metered run.
 - `CONVERSION_SUMMARY`: `conversion_efficiency.tsv` with the pUC19 and lambda conversion rates, Wilson 95% intervals and flags, per library and pooled.

@@ -66,6 +66,30 @@ def test_main_passes_the_sampling_options_through(tmp_path, capsys):
     assert "need 101.0%" in capsys.readouterr().err
 
 
+def test_main_min_reads_lowers_the_floor_for_a_small_library(tmp_path, capsys):
+    path = make(tmp_path, "small_R1.fastq.gz", "header", reads=1500)
+    # 1500 reads are below the default floor of 2000
+    assert layout.main([str(path)]) == 1
+    assert "only 1500 reads, need at least 2000" in capsys.readouterr().err
+    assert layout.main(["--min-reads", "1000", str(path)]) == 0
+    assert capsys.readouterr().out.strip() == "header"
+
+
+def test_main_min_reads_still_stops_a_library_below_the_new_floor(tmp_path, capsys):
+    path = make(tmp_path, "small_R1.fastq.gz", "header", reads=1500)
+    assert layout.main(["--min-reads", "1501", str(path)]) == 1
+    assert "only 1500 reads, need at least 1501" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["0", "-5"])
+def test_main_refuses_a_min_reads_that_is_not_a_positive_integer(tmp_path, capsys, value):
+    path = make(tmp_path, "small_R1.fastq.gz", "header", reads=1500)
+    with pytest.raises(SystemExit) as stopped:
+        layout.main(["--min-reads", value, str(path)])
+    assert stopped.value.code == 2
+    assert "--min-reads" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize(
     "name, content",
     [
