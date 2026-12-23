@@ -26,6 +26,7 @@ The tumor-normal mode was run on cayuga on 2026-12-07 at commit `9d23fe5`: a dry
 - Checks before a billed run: the DRAGEN runner refuses to start unless its open-file limit, licence attempts and retry wait are whole numbers, so a blank setting can no longer drop `--metering-preview` and turn a dry run into a real one; a samplesheet row with more fields than the header stops the run at start-up; and a pair whose DRAGEN run left results but no usage file fails in the unmetered sorting task, so running DRAGEN tasks finish and the pair stays cached.
 - The recipe of both DRAGEN processes passes `--umi-enable false`, so that UMIs are never collapsed. DRAGEN 4.6.2 accepted it beside `--methylation-conversion illumina` in a dry run.
 - The `cayuga` profile and `scripts/cayuga_launch.sh`.
+- The `cayuga` profile sends DRAGEN's temporary files to the node's `/scratch`, with `TMPDIR=/scratch` for the two DRAGEN steps only, and keeps DRAGEN jobs off the node `c0012`, whose `/scratch` is too small. A full-depth library had filled the 424 GB disk that holds `/tmp` on a node.
 - A GitHub Actions workflow running the Python tests, `nf-core pipelines lint` and the nf-test stub tests.
 
 ### `Dependencies`

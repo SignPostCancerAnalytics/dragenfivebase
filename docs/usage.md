@@ -126,6 +126,22 @@ To stop a run, `kill $(cat LAUNCH_DIR/.nextflow.pid)`. Nextflow then cancels its
 
 DRAGEN itself runs on the node from `--dragen_home`, not in a container. Each DRAGEN task asks for 32 CPUs, 256 GB and 2 hours.
 
+DRAGEN's temporary files go to the node's `/scratch`. The profile sets `TMPDIR=/scratch` for the two DRAGEN steps, single libraries and tumor-normal pairs, and DRAGEN's `--intermediate-results-dir` is a folder made there and removed when the task ends. A full-depth library filled the 424 GB system disk that holds `/tmp` on `c0008`. The other steps keep their own `TMPDIR`, because they run in containers that may not see `/scratch`.
+
+DRAGEN jobs are also kept off the node `c0012`, with `--exclude=c0012` in their Slurm options, because its `/scratch` is only 863 GB. The nodes as read on 2026-12-23:
+
+| Nodes              | `/scratch`                                                   |
+| ------------------ | ------------------------------------------------------------ |
+| `c0002` to `c0011` | a separate drive of 3 to 6 TB; `/tmp`, where read, is 424 GB |
+| `c0012`            | a directory on the same disk as `/tmp`, 863 GB               |
+| `c0013` to `c0023` | a directory on the same disk as `/tmp`, 1.7 TB               |
+| `c0001`            | not read                                                     |
+
+A config of your own, given with `-c`, can undo both:
+
+- If it sets `clusterOptions` for a DRAGEN step, your value replaces the profile's and the job may land on `c0012`. Put `--exclude=c0012` in your value as well.
+- If it sets `beforeScript` for a DRAGEN step, your script replaces the profile's, which also puts DRAGEN on `PATH` and sets the path of the key file. Repeat the three lines of `conf/cayuga.config` in it.
+
 ## The API key
 
 The pipeline only ever handles the path of the key file. `--dragen_api_key_file` names that file, and the DRAGEN tasks receive the path as the environment variable `DRAGEN_API_KEY_FILE`, which DRAGEN reads. The pipeline never reads the key, never copies it into a work directory and never passes it to DRAGEN as an argument.
